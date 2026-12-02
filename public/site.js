@@ -1,3 +1,8 @@
+// Show clean addresses: /team.html -> /team, /index.html -> /
+if (/\.html$/.test(location.pathname)) {
+  history.replaceState(null, '', location.pathname.replace(/(index)?\.html$/, '') + location.search + location.hash);
+}
+
 // Shared behaviour for every page: nav, scroll reveal, reels, lightbox.
 (function(){
   // ---- Nav ----
