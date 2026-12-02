@@ -157,7 +157,7 @@ async function loadGltf(url){
   const gltf = await loader.loadAsync(url, function(ev){
     if (ev && ev.total) {
       var pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
-      setStatus('Loading CAD', 'Streaming the chassis - ' + pct + '%', true);
+      setStatus('Loading CAD', pct + '%', true);
     }
   });
   clearModel();
