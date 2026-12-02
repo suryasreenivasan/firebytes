@@ -299,3 +299,23 @@ footer{border-top:1px solid var(--line);padding:44px 0;background:var(--bg2)}
   .ig-reels::-webkit-scrollbar{display:none}
   .ig-reels .ig-embed{flex:0 0 min(86vw,360px);scroll-snap-align:start}
 }
+
+/* ---------- Instagram reel loading state ---------- */
+.ig-embed{position:relative;border-radius:14px}
+.ig-embed:not(.is-ready):not(.is-failed){min-height:560px}
+.ig-embed:not(.is-ready) iframe{opacity:0}
+.ig-embed iframe{transition:opacity .6s ease}
+.ig-embed:not(.is-failed) .ig-fallback{visibility:hidden}
+.ig-skel{position:absolute;inset:0;z-index:2;max-width:420px;margin:0 auto;border-radius:14px;border:1px solid var(--line);overflow:hidden;
+  background:radial-gradient(120% 70% at 50% 30%,rgba(255,90,31,.12),transparent 70%),linear-gradient(180deg,#121620,#0b0e15);
+  display:flex;flex-direction:column;transition:opacity .6s ease,visibility .6s}
+.ig-embed.is-ready .ig-skel,.ig-embed.is-failed .ig-skel{opacity:0;visibility:hidden}
+.ig-skel::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.05) 50%,transparent 70%);background-size:250% 100%;animation:igShimmer 1.8s ease-in-out infinite}
+.ig-skel-head{display:flex;align-items:center;gap:10px;padding:14px 16px}
+.ig-skel-avatar{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.08)}
+.ig-skel-line{height:9px;border-radius:5px;background:rgba(255,255,255,.08)}
+.ig-skel-body{flex:1;display:grid;place-items:center;align-content:center;gap:16px;color:var(--muted);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase}
+.ig-skel-ring{width:54px;height:54px;border-radius:50%;border:3px solid rgba(255,176,32,.15);border-top-color:var(--ember);border-right-color:var(--fire);animation:igSpin 1s linear infinite;box-shadow:0 0 30px rgba(255,90,31,.25)}
+@keyframes igSpin{to{transform:rotate(360deg)}}
+@keyframes igShimmer{0%{background-position:150% 0}100%{background-position:-50% 0}}
+@media (prefers-reduced-motion:reduce){.ig-skel::after,.ig-skel-ring{animation:none}}

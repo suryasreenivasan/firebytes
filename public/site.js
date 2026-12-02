@@ -182,3 +182,38 @@ if (/\.html$/.test(location.pathname)) {
     else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) close();
   }, { passive: true });
 })();
+
+// ---- Instagram reels: show a loading card until each embed has rendered ----
+(function(){
+  var embeds = document.querySelectorAll('.ig-embed');
+  if (!embeds.length) return;
+  embeds.forEach(function(box){
+    var skel = document.createElement('div');
+    skel.className = 'ig-skel';
+    skel.setAttribute('aria-hidden', 'true');
+    skel.innerHTML = '<div class="ig-skel-head"><span class="ig-skel-avatar"></span>' +
+      '<div style="flex:1;display:grid;gap:6px"><span class="ig-skel-line" style="width:45%"></span>' +
+      '<span class="ig-skel-line" style="width:28%"></span></div></div>' +
+      '<div class="ig-skel-body"><span class="ig-skel-ring"></span>Loading reel</div>';
+    box.appendChild(skel);
+
+    var stableTimer = null, lastH = 0;
+    function ready(){ box.classList.add('is-ready'); clearInterval(poll); }
+    // Instagram swaps the placeholder for an iframe, then resizes it a few times.
+    // Reveal it once it is rendered and its height has stopped changing.
+    var poll = setInterval(function(){
+      var f = box.querySelector('iframe.instagram-media-rendered');
+      if (!f) return;
+      var h = f.offsetHeight;
+      if (h > 150 && h === lastH) { if (!stableTimer) stableTimer = setTimeout(ready, 250); }
+      else { clearTimeout(stableTimer); stableTimer = null; }
+      lastH = h;
+    }, 150);
+    // Never leave the spinner up forever: show the reel, or the link if Instagram failed.
+    setTimeout(function(){
+      if (box.classList.contains('is-ready')) return;
+      clearInterval(poll);
+      box.classList.add(box.querySelector('iframe') ? 'is-ready' : 'is-failed');
+    }, 12000);
+  });
+})();
