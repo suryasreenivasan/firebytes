@@ -38,7 +38,10 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) {
-      // Everything else is the static site.
+      // The website lives at firebytes32734.com; this Worker address only serves the blog API.
+      if (url.hostname.endsWith('.workers.dev')) {
+        return Response.redirect('https://firebytes32734.com' + url.pathname + url.search, 301);
+      }
       return env.ASSETS.fetch(request);
     }
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request) });
