@@ -5,7 +5,7 @@ Every member can post straight from the website at https://firebytes32734.com/wr
 ## How it works
 
 - Each member has a personal **posting key** (`FBK-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX`). Keys are kept in a private file outside this repository and sent to each person individually.
-- On /write, a member pastes their key once (the browser remembers it), writes the post, adds up to 6 photos and clicks **Publish**. The post appears on /blog with their photo, name and role (right away for officers, after approval for members).
+- On /write, a member enters their key each time they post (it is never saved), writes the post, adds up to 6 photos and clicks **Publish**. The post appears on /blog with their photo, name and role (right away for officers, after approval for members).
 - Officers see members' posts waiting for approval on /write and can approve or reject them. Everyone can delete their own posts; captains can delete any post.
 - Photos are resized in the browser to 1600 px before upload.
 

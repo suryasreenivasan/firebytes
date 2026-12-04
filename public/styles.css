@@ -444,6 +444,9 @@ a.event .tag{color:var(--ember)}
 .post-byline small{font-size:.78rem;color:var(--muted)}
 .post-avatar{width:36px;height:36px;border-radius:50%;object-fit:cover;background:#11151f;flex:0 0 36px}
 .post .post-byline{margin:10px 0 0}
+.to-profile{cursor:pointer}
+img.to-profile:hover{box-shadow:0 0 0 2px var(--fire)}
+b.to-profile:hover{text-decoration:underline}
 .post .post-avatar{width:44px;height:44px;flex-basis:44px}
 .log-item--text{grid-template-columns:1fr;padding:22px 24px}
 .scan-intro{margin:56px 0 16px;max-width:720px}

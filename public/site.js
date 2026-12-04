@@ -155,6 +155,12 @@ if (/\.html$/.test(location.pathname)) {
   });
 
   closeBtn.addEventListener('click', close);
+  // /team?member=Name opens that member's card (blog bylines link here).
+  var wantMember = new URLSearchParams(location.search).get('member');
+  if (wantMember) {
+    var card = Array.prototype.filter.call(document.querySelectorAll('[data-person]'), function(m){ return m.getAttribute('data-title') === wantMember; })[0];
+    if (card) { card.scrollIntoView({ block: 'center' }); open(card.closest('[data-lightbox]'), card); }
+  }
   prevBtn.addEventListener('click', function(e){ e.stopPropagation(); show(index - 1); });
   nextBtn.addEventListener('click', function(e){ e.stopPropagation(); show(index + 1); });
   // Clicking anywhere on the dimmed backdrop (not the photo or caption) closes it.
