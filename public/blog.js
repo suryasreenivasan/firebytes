@@ -41,9 +41,19 @@
     var b = el('div', 'post-byline');
     var img = el('img', 'post-avatar'); img.alt = ''; img.loading = 'lazy';
     img.src = p.member ? memberPhoto(p.member) : '/logo.png?v=2';
-    b.appendChild(img);
     var t = el('span');
-    t.appendChild(el('b', null, p.member ? p.member.name : 'Firebytes'));
+    var name = el('b', null, p.member ? p.member.name : 'Firebytes');
+    if (p.member) {
+      // Clicking the author's face or name opens their card on the team page.
+      var profile = '/team?member=' + encodeURIComponent(p.member.name);
+      img.title = 'See ' + p.member.name + ' on the team page';
+      [img, name].forEach(function (x) {
+        x.classList.add('to-profile');
+        x.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); location.href = profile; });
+      });
+    }
+    b.appendChild(img);
+    t.appendChild(name);
     if (p.member && p.member.role) t.appendChild(el('small', null, p.member.role));
     b.appendChild(t);
     return b;
