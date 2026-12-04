@@ -1,0 +1,74 @@
+{
+ "e40562d5d8823fa665b754948bf04ba14c28e59a486541a0ce93dafc1276ab9f": {
+  "id": "paul-hunsinger",
+  "role": "captain"
+ },
+ "9ef6bb0212fcfc4a80f0e12a52b3dbf69e1305d7528b20ab58dd7ddec9037a90": {
+  "id": "surya-sreenivasan",
+  "role": "captain"
+ },
+ "3f69ffc924f1cb828fce29fd76d973ecbd74071ee4936f48bab62d919426ca87": {
+  "id": "aahan-saxena",
+  "role": "officer"
+ },
+ "2ede68e7c7e4af195637b0de7e602c6b5f2cac3ade23fb5255c4238d2f193ac1": {
+  "id": "sahishnu-iyyapillai",
+  "role": "officer"
+ },
+ "b8035a69307f52501679cf4115f1f4d1846e9903fd402db206ac24c98ed10c94": {
+  "id": "soha-mansoori",
+  "role": "officer"
+ },
+ "1595347c38dd1c6880f729a23d4b367c8329f6e39a18fbd4b40dbd046ea88220": {
+  "id": "sriram-esakkiappan",
+  "role": "officer"
+ },
+ "527a30f6d1fc06f3b0eed48b7b1d4ae67179df5db682cc2f915953f4f6621f6a": {
+  "id": "aarav-khanna",
+  "role": "member"
+ },
+ "be51abd5f931d2c7ec94df7fa942c388a16de4f4a5e2d6f048262010201da345": {
+  "id": "arman-das",
+  "role": "member"
+ },
+ "4d304fa5033db0dd9f0c2eea19015673a2ab613a68ab22e0bc1da349f5fe6d21": {
+  "id": "arnav-bandi",
+  "role": "member"
+ },
+ "7b735c9329d7c69717af661f0b0cf3dee9f0f428d4d217ec3d7ebbcfcf48f9cd": {
+  "id": "arnav-chhabra",
+  "role": "member"
+ },
+ "00ba2bc1bab2f4dc5c27b04377a9c63a1ba8b78a3e10868ac4eadf24ff14ebd4": {
+  "id": "bhuvan-potlapalli",
+  "role": "member"
+ },
+ "06d992dcff372bcdda31650d7ee1df28609bbba3de07d1bcda4abb7862122faf": {
+  "id": "harshal-sharma",
+  "role": "member"
+ },
+ "ea51bcd60e8d21fba07d9453d3378f044540be54bc0c1d7b88541633d0712409": {
+  "id": "jensen-prasad",
+  "role": "member"
+ },
+ "35a879c40f7034e4cab011fa69a8ee0bbd0cbb51b0d4d24ef696802aa8828faf": {
+  "id": "lucky-tana",
+  "role": "member"
+ },
+ "9f3a4e75823ab6426d7bd4275f0169d5430b9a0126426e7067f0534e2fe0a705": {
+  "id": "peter-kwong",
+  "role": "member"
+ },
+ "592abde189e6c49c6d192c0886be05cea0d48a6330f96daf44ac96e96af9401a": {
+  "id": "pranit-kumar",
+  "role": "member"
+ },
+ "ea238688b568ed1f5ad021fe061248c7cc595eb0506e3c644da836cd44a2c398": {
+  "id": "rimsha-khan",
+  "role": "member"
+ },
+ "e4668f597fcccf44056be1f144c41c029b258134115c6b130f6cf83dd6d50c7a": {
+  "id": "srikar-kollu",
+  "role": "member"
+ }
+}
