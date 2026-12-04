@@ -509,3 +509,6 @@ b.to-profile:hover{text-decoration:underline}
 #event.is-loaded .ev-body{animation:evIn .6s ease both}
 @keyframes evIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){#event.is-loaded .ev-body{animation:none}}
+.log-link{margin:-2px 0 10px}
+.log-link a{color:var(--ember);font-weight:600;font-size:.9rem}
+.log-link a:hover{text-decoration:underline}
