@@ -8,11 +8,18 @@
 <meta name="description" content="Inside The Phoenix: drivetrain, scoring mechanism, and the build pipeline behind our FTC robot.">
 <meta property="og:title" content="The Robot — Firebytes FTC 32734">
 <meta property="og:description" content="Inside The Phoenix: drivetrain, scoring mechanism, and the build pipeline behind our FTC robot.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Firebytes FTC 32734">
+<meta property="og:image" content="https://firebytes32734.com/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Firebytes, FIRST Tech Challenge Team 32734, with a CAD render of our robot">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="logo.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=9">
+<link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 <header class="nav" id="nav">
@@ -31,7 +38,7 @@
       <a href="/officers">Officers</a>
       <a href="/gallery">Gallery</a>
       <a href="/join">Join</a>
-      <a href="/outreach">Instagram</a>
+      <a href="/blog">Blog</a>
       <a href="/join">Contact</a>
       <a class="nav-cta" href="https://robolyst.org/donate/firebytes" target="_blank" rel="noopener">Donate</a>
     </nav>
@@ -40,45 +47,47 @@
 <section id="robot" style="background:linear-gradient(180deg,transparent,rgba(255,255,255,.02),transparent)">
   <div class="wrap">
     <div class="sec-head reveal">
-      <h2>Meet The Phoenix.</h2>
-      <p>Named for the bird on our crest. Nothing on this robot was designed in isolation &mdash; each mechanism was prototyped on the bot, tested in matches, then kept, changed, or cut.</p>
+      <h2>Our 2026&ndash;27 robot</h2>
+      <p>This season we started from a review of last year&rsquo;s robot: what worked, what broke and what slowed us down. That gave us three goals: a faster and more reliable scoring mechanism, a sturdier drivetrain, and a layout that is easier to repair between matches.</p>
     </div>
-    <div class="grid g3">
+    <div class="robot-hero reveal" data-lightbox>
+      <figure><button class="card-img" type="button" data-lb-item data-title="The full robot modeled in Onshape" data-full="robot/2026/cover.webp"><img src="robot/2026/cover-sm.webp" alt="The full robot modeled in Onshape" loading="lazy" decoding="async"></button><figcaption>The full robot, modeled in Onshape before we ordered a single part.</figcaption></figure>
+      <figure><button class="card-img" type="button" data-lb-item data-title="An early build of the intake and frame" data-full="robot/2026/photo-proto.webp"><img src="robot/2026/photo-proto-sm.webp" alt="An early build of the intake and frame" loading="lazy" decoding="async"></button><figcaption>An early build of the frame and intake.</figcaption></figure>
+      <figure><button class="card-img" type="button" data-lb-item data-title="The finished robot at the Quail Qualifier" data-full="robot/2026/photo-built.webp"><img src="robot/2026/photo-built-sm.webp" alt="The finished robot at the Quail Qualifier" loading="lazy" decoding="async"></button><figcaption>The finished robot we brought to the Quail Qualifier.</figcaption></figure>
+    </div>
+    <div class="grid g3" data-lightbox>
       <div class="card reveal">
-        <div class="icon">&#9881;</div>
-        <h3>Mecanum drivetrain</h3>
-        <p>Four mecanum wheels, each driven by a 312 RPM motor through a miter gear. Omnidirectional motion and fast rotation give us an edge over a slower tank drive.</p>
-        <div class="spec"><span>Omnidirectional</span><span>312 RPM</span><span>Miter gears</span></div>
+        <button class="card-img" type="button" data-lb-item data-title="CAD model of the fixed-angle shooter" data-full="robot/2026/shooter.webp"><img src="robot/2026/shooter-sm.webp" alt="CAD model of the fixed-angle shooter" loading="lazy" decoding="async"></button>
+        <h3>Fixed-angle shooter</h3>
+        <p>A fixed angle block with a cavity in the back, with a gecko wheel and flywheel on an axle behind it. Instead of a turret or an adjustable hood, we control how far pollen flies by changing the flywheel&rsquo;s speed in real time, so there is nothing fragile to break mid-match.</p>
+        <div class="spec"><span>Fixed angle</span><span>Real-time RPM control</span><span>No turret to break</span></div>
       </div>
       <div class="card reveal">
-        <div class="icon">&#128260;</div>
-        <h3>Boot-wheel intake</h3>
-        <p>Seven 96 mm boot wheels on a single Rex shaft, chain-driven by a 312 RPM motor. The wheels interlock with the holes in the artifacts for a far more reliable grab than surface contact alone.</p>
-        <div class="spec"><span>7 boot wheels</span><span>Gecko-wheel feed</span><span>Compliance</span></div>
+        <button class="card-img" type="button" data-lb-item data-title="CAD model of the bootwheel and gecko wheel intake" data-full="robot/2026/intake.webp"><img src="robot/2026/intake-sm.webp" alt="CAD model of the bootwheel and gecko wheel intake" loading="lazy" decoding="async"></button>
+        <h3>Bootwheel intake</h3>
+        <p>Alternating bootwheels and gecko wheels run across the front of the robot. The bootwheels reach into the gaps in the pollen and hook it as we drive into it, and the spaces between them leave room for nectar once we raise the intake later in the season.</p>
+        <div class="spec"><span>Bootwheels</span><span>Gecko wheels</span><span>Ready for nectar</span></div>
       </div>
       <div class="card reveal">
-        <div class="icon">&#127919;</div>
-        <h3>Flywheel launcher</h3>
-        <p>A 3D-printed fixed hood centers each artifact and holds a consistent 45&deg; compression. Two hogback wheels plus steel flywheels add rotational inertia for higher throughput and shorter cycle times.</p>
-        <div class="spec"><span>6000 RPM</span><span>Fixed hood</span><span>Servo gate</span></div>
+        <button class="card-img" type="button" data-lb-item data-title="CAD model of the 3D-printed radial transfer" data-full="robot/2026/transfer.webp"><img src="robot/2026/transfer-sm.webp" alt="CAD model of the 3D-printed radial transfer" loading="lazy" decoding="async"></button>
+        <h3>Radial transfer</h3>
+        <p>A 3D-printed radial platform catches each captured pollen, and gecko wheels above it push the pollen up into the shooter.</p>
+        <div class="spec"><span>3D printed</span><span>Radial platform</span><span>Gecko-wheel feed</span></div>
       </div>
       <div class="card reveal">
-        <div class="icon">&#128377;</div>
-        <h3>Driver controls</h3>
-        <p>Two Logitech F310 controllers split motion from scoring. Translation and rotation live on controller one, inspired by modern console games; flywheel, lever, and feeder live on controller two.</p>
-        <div class="spec"><span>Split layout</span><span>20% endgame speed</span><span>AprilTag align</span></div>
+        <h3>Autonomous with Pedro Pathing</h3>
+        <p>Our autonomous code uses Pedro Pathing: we list target positions and headings, and the robot runs an action at each one. That makes it easy to write several routines and pick the one that fits our alliance partner, instead of hand-tuning motor values for every move like last year.</p>
+        <div class="spec"><span>Pedro Pathing</span><span>Coordinate paths</span><span>Partner-ready</span></div>
       </div>
       <div class="card reveal">
-        <div class="icon">&#128225;</div>
-        <h3>Autonomous positioning</h3>
-        <p>Odometry pods and a Limelight camera let the robot localize and align without human input &mdash; the biggest upgrade we made between our qualifier and the State Championship.</p>
-        <div class="spec"><span>Odometry</span><span>Limelight</span><span>AprilTag</span></div>
+        <h3>Pollen-first strategy</h3>
+        <p>From watching other teams, pollen offers the most scoring opportunities, so we built the robot to capture and shoot pollen fast and reliably. In autonomous it shoots its preloaded pollen and then parks, ready for driver control.</p>
+        <div class="spec"><span>Pollen focus</span><span>Faster cycles</span><span>Auto shoot and park</span></div>
       </div>
       <div class="card reveal">
-        <div class="icon">&#128230;</div>
-        <h3>Field-ready logistics</h3>
-        <p>A rolling toolbox and modular organizer keep every part sorted by type. The whole workstation packs into a car in minutes, so we can build nearly anywhere.</p>
-        <div class="spec"><span>Inventoried</span><span>Modular</span><span>Portable</span></div>
+        <h3>Built together</h3>
+        <p>Members each owned a subsystem, and we combined their work into one shared assembly to check clearances, wire routing and weight. Programmers worked with the build team from day one, so sensors and code were planned with the hardware, not added afterward.</p>
+        <div class="spec"><span>Onshape</span><span>Shared assembly</span><span>Build and code together</span></div>
       </div>
     </div>
     <p class="muted" style="margin:28px 0 0">Want to see how we documented all of this? <a href="/join#portfolio" style="color:var(--ember);text-decoration:underline;text-underline-offset:3px">Request our engineering portfolio</a>.</p>
@@ -87,16 +96,55 @@
   <div class="wrap">
     <div class="sec-head reveal">
       <h2>The Integrated Design Pipeline</h2>
-      <p>Most teams brainstorm, CAD, analyze, then build. We found we learn faster by testing ideas on the actual robot &mdash; so each step feeds directly into the next instead of standing alone.</p>
+      <p>In our rookie season we did most of our learning on the physical robot, because parts arrived late and there was no time for anything else. This season we moved that learning earlier: we design and compare in CAD first, then build only the options that earned it.</p>
     </div>
     <div class="pipe reveal">
-      <div class="step"><em>01</em><b>Brainstorm</b><span>Identify the problem and sketch options.</span></div>
-      <div class="step"><em>02</em><b>Rapid prototype</b><span>Build it on the bot, not just on screen.</span></div>
-      <div class="step"><em>03</em><b>Test in context</b><span>Measure it against real match conditions.</span></div>
-      <div class="step"><em>04</em><b>Decide</b><span>Keep, modify, or remove the mechanism.</span></div>
-      <div class="step"><em>05</em><b>Iterate</b><span>Fold the result into the current design.</span></div>
+      <div class="step"><em>01</em><b>Review</b><span>Look at what worked, broke and slowed us down last season.</span></div>
+      <div class="step"><em>02</em><b>Model</b><span>CAD the whole robot in Onshape as one shared assembly.</span></div>
+      <div class="step"><em>03</em><b>Compare</b><span>Try options side by side in software before cutting parts.</span></div>
+      <div class="step"><em>04</em><b>Build</b><span>Order parts once and build the strongest design.</span></div>
+      <div class="step"><em>05</em><b>Test and tune</b><span>Drive it, measure it and feed what we learn back into CAD.</span></div>
     </div>
-    <p class="muted reveal" style="margin-top:26px;max-width:760px">Our odometry pods and Limelight arrived six days before the State Championship. Because the pipeline is built for fast physical iteration, they went from unboxing to a working autonomous routine in under a week.</p>
+    <p class="muted reveal" style="margin-top:26px;max-width:760px">The shooter is a good example. A turret or adjustable hood would let us aim, but both are easy to damage. Comparing them in CAD, we chose a fixed-angle shooter and control distance with flywheel speed instead. Designing digitally also meant we ordered the right parts the first time, which avoided the parts delays that held us back last year.</p>
+  </div>
+</section><section id="past-robots">
+  <div class="wrap">
+    <details class="past-robot">
+      <summary><span>Past robots</span><b>2025&ndash;26 DECODE season: The Phoenix</b></summary>
+      <p class="muted" style="max-width:760px">Our rookie robot, built from a goBILDA starter bot and donated parts in the two weeks before our first qualifier. It won the Judges&rsquo; Choice Award and qualified for the Arizona State Championship.</p>
+      <div class="grid g3">
+      <div class="card">
+        <h3>Mecanum drivetrain</h3>
+        <p>Four mecanum wheels, each driven by a 312 RPM motor through a miter gear. Omnidirectional motion and fast rotation give us an edge over a slower tank drive.</p>
+        <div class="spec"><span>Omnidirectional</span><span>312 RPM</span><span>Miter gears</span></div>
+      </div>
+      <div class="card">
+        <h3>Boot-wheel intake</h3>
+        <p>Seven 96 mm boot wheels on a single Rex shaft, chain-driven by a 312 RPM motor. The wheels interlock with the holes in the artifacts for a far more reliable grab than surface contact alone.</p>
+        <div class="spec"><span>7 boot wheels</span><span>Gecko-wheel feed</span><span>Compliance</span></div>
+      </div>
+      <div class="card">
+        <h3>Flywheel launcher</h3>
+        <p>A 3D-printed fixed hood centers each artifact and holds a consistent 45&deg; compression. Two hogback wheels plus steel flywheels add rotational inertia for higher throughput and shorter cycle times.</p>
+        <div class="spec"><span>6000 RPM</span><span>Fixed hood</span><span>Servo gate</span></div>
+      </div>
+      <div class="card">
+        <h3>Driver controls</h3>
+        <p>Two Logitech F310 controllers split motion from scoring. Translation and rotation live on controller one, inspired by modern console games; flywheel, lever, and feeder live on controller two.</p>
+        <div class="spec"><span>Split layout</span><span>20% endgame speed</span><span>AprilTag align</span></div>
+      </div>
+      <div class="card">
+        <h3>Autonomous positioning</h3>
+        <p>Odometry pods and a Limelight camera let the robot localize and align without human input &mdash; the biggest upgrade we made between our qualifier and the State Championship.</p>
+        <div class="spec"><span>Odometry</span><span>Limelight</span><span>AprilTag</span></div>
+      </div>
+      <div class="card">
+        <h3>Field-ready logistics</h3>
+        <p>A rolling toolbox and modular organizer keep every part sorted by type. The whole workstation packs into a car in minutes, so we can build nearly anywhere.</p>
+        <div class="spec"><span>Inventoried</span><span>Modular</span><span>Portable</span></div>
+      </div>
+    </div>
+    </details>
   </div>
 </section>
 <footer>
