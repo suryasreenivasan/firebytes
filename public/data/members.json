@@ -1,0 +1,92 @@
+{
+ "paul-hunsinger": {
+  "name": "Paul Hunsinger",
+  "role": "Captain and Build Lead",
+  "photo": "https://images.weserv.nl/?url=raw.githubusercontent.com%2Fsuryasreenivasan%2Ffirebytes%2Fmain%2Fpaul.png&w=160&h=160&fit=cover&a=attention&output=webp&q=80"
+ },
+ "surya-sreenivasan": {
+  "name": "Surya Sreenivasan",
+  "role": "Captain and Programming Lead",
+  "photo": "team/surya-sq.jpg"
+ },
+ "sriram-esakkiappan": {
+  "name": "Sriram Esakkiappan",
+  "role": "CAD Lead",
+  "photo": "https://images.weserv.nl/?url=raw.githubusercontent.com%2Fsuryasreenivasan%2Ffirebytes%2Fmain%2Fsriram.jpeg&w=160&h=160&fit=cover&a=attention&output=webp&q=80"
+ },
+ "soha-mansoori": {
+  "name": "Soha Mansoori",
+  "role": "Outreach Manager",
+  "photo": "team/soha-sq.jpg"
+ },
+ "sahishnu-iyyapillai": {
+  "name": "Sahishnu Iyyapillai",
+  "role": "Operations Manager",
+  "photo": "https://images.weserv.nl/?url=raw.githubusercontent.com%2Fsuryasreenivasan%2Ffirebytes%2Fmain%2Fsahishnu.jpeg&w=160&h=160&fit=cover&a=attention&output=webp&q=80"
+ },
+ "aahan-saxena": {
+  "name": "Aahan Saxena",
+  "role": "Social Media Lead",
+  "photo": "team/aahan-sq.jpg"
+ },
+ "aarav-khanna": {
+  "name": "Aarav Khanna",
+  "role": "Team Member",
+  "photo": "https://images.weserv.nl/?url=raw.githubusercontent.com%2Fsuryasreenivasan%2Ffirebytes%2Fmain%2Faarav.png.jpg&w=160&h=160&fit=cover&a=attention&output=webp&q=80"
+ },
+ "arman-das": {
+  "name": "Arman Das",
+  "role": "Team Member",
+  "photo": "team/arman-sq.jpg"
+ },
+ "arnav-bandi": {
+  "name": "Arnav Bandi",
+  "role": "Team Member",
+  "photo": "team/arnav-bandi-sq.jpg"
+ },
+ "arnav-chhabra": {
+  "name": "Arnav Chhabra",
+  "role": "Team Member",
+  "photo": "team/arnav-chhabra-sq.jpg"
+ },
+ "bhuvan-potlapalli": {
+  "name": "Bhuvan Potlapalli",
+  "role": "Team Member",
+  "photo": "https://images.weserv.nl/?url=raw.githubusercontent.com%2Fsuryasreenivasan%2Ffirebytes%2Fmain%2Fbhuvan.jpeg&w=160&h=160&fit=cover&a=attention&output=webp&q=80"
+ },
+ "harshal-sharma": {
+  "name": "Harshal Sharma",
+  "role": "Team Member",
+  "photo": "team/harshal-sq.jpg"
+ },
+ "jensen-prasad": {
+  "name": "Jensen Prasad",
+  "role": "Team Member",
+  "photo": "team/jensen-sq.jpg"
+ },
+ "lucky-tana": {
+  "name": "Lucky Tana",
+  "role": "Team Member",
+  "photo": "team/lucky-sq.jpg"
+ },
+ "peter-kwong": {
+  "name": "Peter Kwong",
+  "role": "Team Member",
+  "photo": "team/peter-sq.jpg"
+ },
+ "pranit-kumar": {
+  "name": "Pranit Kumar",
+  "role": "Team Member",
+  "photo": "team/pranit-sq.jpg"
+ },
+ "rimsha-khan": {
+  "name": "Rimsha Khan",
+  "role": "Team Member",
+  "photo": "https://images.weserv.nl/?url=raw.githubusercontent.com%2Fsuryasreenivasan%2Ffirebytes%2Fmain%2Frimshaw.jpeg&w=160&h=160&fit=cover&a=attention&output=webp&q=80"
+ },
+ "srikar-kollu": {
+  "name": "Srikar Kollu",
+  "role": "Team Member",
+  "photo": "team/srikar-sq.jpg"
+ }
+}
