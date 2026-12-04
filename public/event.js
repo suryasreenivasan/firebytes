@@ -15,10 +15,30 @@
 
   var $ = function (id) { return document.getElementById(id); };
 
+  // Loading screen: step messages while FTCScout answers, then fade the results in.
+  var STEPS = [
+    [0, 'Contacting FTCScout…', 'Live results can take a few seconds to arrive.'],
+    [1500, 'Pulling match results…', 'Gathering every match we played.'],
+    [3500, 'Crunching the numbers…', 'Working out our rank, record and best scores.'],
+    [7000, 'Still loading…', 'FTCScout is being slow right now. If it takes too long, we will show our saved copy.']
+  ];
+  var stepTimers = STEPS.map(function (s) {
+    return setTimeout(function () { $('ev-step').textContent = s[1]; $('ev-step-note').textContent = s[2]; }, s[0]);
+  });
+  function doneLoading() {
+    stepTimers.forEach(clearTimeout);
+    document.getElementById('event').classList.add('is-loaded');
+    $('ev-loading').setAttribute('aria-hidden', 'true');
+  }
+
   function load() {
+    // Give FTCScout 12 seconds, then fall back to the saved copy instead of waiting forever.
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = ctrl && setTimeout(function () { ctrl.abort(); }, 12000);
     return fetch('https://api.ftcscout.org/graphql', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: QUERY })
-    }).then(function (r) { return r.json(); }).then(function (j) {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: QUERY }),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e; }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j.data || !j.data.eventByCode) throw new Error('no data');
       return { data: j.data, live: true };
     }).catch(function () {
@@ -138,5 +158,5 @@
   load().then(render).catch(function () {
     $('ev-meta').textContent = 'We could not load results for this event right now. Try again later, or view them on FTCScout.';
     $('ev-matches').tBodies[0].innerHTML = '';
-  });
+  }).then(doneLoading);
 })();
