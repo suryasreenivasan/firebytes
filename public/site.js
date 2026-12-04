@@ -217,3 +217,29 @@ if (/\.html$/.test(location.pathname)) {
     }, 12000);
   });
 })();
+
+// ---- Season schedule: once FTCScout has an event's results, turn its card into a link ----
+(function(){
+  var cards = document.querySelectorAll('[data-ftc-event]');
+  if (!cards.length || !window.fetch) return;
+  var q = '{ teamByNumber(number:32734){ events(season:2026){ eventCode event{ name started finished } ' +
+          'stats{ ... on TeamEventStats2026 { rank wins losses ties } } } } }';
+  fetch('https://api.ftcscout.org/graphql', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: q }) })
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      var events = (j.data && j.data.teamByNumber && j.data.teamByNumber.events) || [];
+      cards.forEach(function(card){
+        var key = card.getAttribute('data-ftc-event').toLowerCase();
+        var ev = events.filter(function(e){ return e.event && e.event.name.toLowerCase().indexOf(key) !== -1; })[0];
+        if (!ev || !ev.event.started) return;
+        var a = document.createElement('a');
+        a.className = card.className; a.href = '/event?code=' + encodeURIComponent(ev.eventCode);
+        while (card.firstChild) a.appendChild(card.firstChild);
+        card.parentNode.replaceChild(a, card);
+        var tag = a.querySelector('.tag'); if (tag) tag.textContent = ev.event.finished ? 'See results' : 'Live results';
+        var p = a.querySelector('p'); var st = ev.stats;
+        if (p && st && ev.event.finished) p.textContent = 'Ranked ' + st.rank + (['th','st','nd','rd'][(st.rank % 100 - 20) % 10] || ['th','st','nd','rd'][st.rank % 100] || 'th') + ' with a ' + st.wins + '–' + st.losses + (st.ties ? '–' + st.ties : '') + ' record. See every match.';
+      });
+    })
+    .catch(function(){ /* leave the cards as they are */ });
+})();
