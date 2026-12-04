@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07080c">
+<title>Write a post — Firebytes FTC 32734</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="News from Firebytes, FTC Team 32734: competitions, builds and outreach, written by our team.">
+<meta property="og:title" content="Blog — Firebytes FTC 32734">
+<meta property="og:description" content="News from Firebytes, FTC Team 32734: competitions, builds and outreach, written by our team.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Firebytes FTC 32734">
+<meta property="og:image" content="https://firebytes32734.com/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Firebytes, FIRST Tech Challenge Team 32734, with a CAD render of our robot">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="logo.png?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=14">
+</head>
+<body>
+<header class="nav" id="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="/">
+      <span class="mark"><img src="logo.png?v=2" alt="Firebytes logo" onerror="this.parentNode.classList.add('nologo');this.remove()"><span>FB</span></span>
+      FIREBYTES
+    </a>
+    <button class="burger" id="burger" aria-label="Menu">&#9776;</button>
+    <nav class="nav-links" id="navlinks">
+      <a href="/">About</a>
+      <a href="/robot">Robot</a>
+      <a href="/cad">3D Model</a>
+      <a href="/outreach">Outreach</a>
+      <a href="/team">Team</a>
+      <a href="/officers">Officers</a>
+      <a href="/gallery">Gallery</a>
+      <a href="/join">Join</a>
+      <a href="/blog">Blog</a>
+      <a href="/join">Contact</a>
+      <a class="nav-cta" href="https://robolyst.org/donate/firebytes" target="_blank" rel="noopener">Donate</a>
+    </nav>
+  </div>
+</header>
+<section id="write">
+  <div class="wrap">
+    <p class="back-link"><a href="/blog">Back to the blog</a></p>
+    <div class="sec-head">
+      <h2>Write a blog post</h2>
+      <p>For every Firebytes member. Officers&rsquo; posts go live right away; other members&rsquo; posts appear after an officer approves them.</p>
+    </div>
+
+    <form class="write-card" id="signin" autocomplete="off">
+      <label for="key">Your posting key</label>
+      <div class="write-row">
+        <input id="key" type="password" placeholder="FBK-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" spellcheck="false" autocomplete="off">
+        <button class="btn btn-primary" type="submit">Sign in</button>
+      </div>
+      <p class="write-hint">Your key was sent to you privately. This browser remembers it until you sign out.</p>
+      <p class="write-error" id="signin-error" role="alert"></p>
+    </form>
+
+    <div id="editor" hidden>
+      <div class="write-who" id="who"></div>
+      <form class="write-card" id="post-form">
+        <label for="f-title">Title</label>
+        <input id="f-title" maxlength="120" required>
+        <label for="f-summary">One-sentence summary <span>(optional, shown on the blog list)</span></label>
+        <input id="f-summary" maxlength="220">
+        <label for="f-date">Date <span>(optional, defaults to today)</span></label>
+        <input id="f-date" type="date">
+        <label for="f-body">Post</label>
+        <textarea id="f-body" rows="12" maxlength="20000" required placeholder="Leave a blank line between paragraphs. Links starting with https:// become clickable."></textarea>
+        <label for="f-photos">Photos <span>(up to 6; they are resized automatically)</span></label>
+        <input id="f-photos" type="file" accept="image/*" multiple>
+        <div class="write-previews" id="previews"></div>
+        <div class="write-actions">
+          <button class="btn btn-primary" type="submit" id="publish">Publish</button>
+          <span class="write-status" id="post-status" role="status"></span>
+        </div>
+      </form>
+
+      <h3 class="sub-head" style="margin-top:40px">Your posts and posts to review</h3>
+      <div id="manage"></div>
+    </div>
+  </div>
+</section>
+<footer>
+  <div class="wrap foot">
+    <div style="display:flex;align-items:center;gap:12px">
+      <span class="mark" style="width:28px;height:28px;flex:0 0 28px;font-size:.65rem"><img src="logo.png?v=2" alt="" onerror="this.parentNode.classList.add('nologo');this.remove()"><span>FB</span></span>
+      <span><strong style="color:var(--text)">Firebytes</strong>, FTC Team 32734 at BASIS Phoenix, Arizona</span>
+    </div>
+    <div><a href="mailto:ftc32734@robolyst.org">ftc32734@robolyst.org</a><a href="https://www.instagram.com/firebird_robotics/" target="_blank" rel="noopener">Instagram</a><a href="https://robolyst.org/donate/firebytes" target="_blank" rel="noopener">Donate</a></div>
+  </div>
+</footer>
+<script src="blog-config.js?v=2"></script>
+<script src="site.js?v=5" defer></script>
+<script src="write.js?v=2" defer></script>
+</body>
+</html>
