@@ -45,16 +45,21 @@
     return null;
   }
 
+  var MEMBERS = {};
+
   function fromSheet(text) {
     var rows = parseCSV(text);
     if (rows.length < 2) return [];
     var h = rows[0];
     var cTitle = col(h, ['title']), cAuthor = col(h, ['your name', 'author', 'name'], ['title']), cDate = col(h, ['post date', 'date of']),
         cStamp = col(h, ['timestamp']), cSummary = col(h, ['summary']), cBody = col(h, ['post', 'story', 'body', 'write'], ['date', 'title', 'photo', 'publish', 'summary']),
-        cPhotos = col(h, ['photo', 'image', 'picture']), cPub = col(h, ['publish', 'approved']);
+        cPhotos = col(h, ['photo', 'image', 'picture']), cPub = col(h, ['publish', 'approved']),
+        cMember = col(h, ['member']);
     return rows.slice(1).map(function (r) {
       var get = function (i) { return i >= 0 && r[i] ? r[i].trim() : ''; };
       if (cPub >= 0 && !/^y/i.test(get(cPub))) return null;   // only posts a captain marked Yes
+      var member = cMember >= 0 ? MEMBERS[get(cMember)] : null;
+      if (cMember >= 0 && !member) return null;                 // token didn't match anyone: don't show it
       var date = get(cDate) || get(cStamp);
       var d = new Date(date);
       var photos = [];
@@ -64,7 +69,7 @@
         }
       });
       return {
-        title: get(cTitle), author: get(cAuthor) || 'Firebytes', date: isNaN(d) ? '' : d.toISOString().slice(0, 10),
+        title: get(cTitle), author: member ? member.name : (get(cAuthor) || 'Firebytes'), member: member, date: isNaN(d) ? '' : d.toISOString().slice(0, 10),
         summary: get(cSummary), body: get(cBody), photos: photos
       };
     }).filter(function (p) { return p && p.title && p.body; });
@@ -92,6 +97,18 @@
     });
   }
 
+  function byline(p) {
+    var b = el('div', 'post-byline');
+    var img = el('img', 'post-avatar');
+    img.src = p.member ? (/^https?:/.test(p.member.photo) ? p.member.photo : '/' + p.member.photo.replace(/^\//, '')) : '/logo.png?v=2'; img.alt = ''; img.loading = 'lazy';
+    b.appendChild(img);
+    var t = el('span');
+    t.appendChild(el('b', null, p.author));
+    if (p.member && p.member.role) t.appendChild(el('small', null, p.member.role));
+    b.appendChild(t);
+    return b;
+  }
+
   function excerpt(p) {
     if (p.summary) return p.summary;
     var t = p.body.replace(/\s+/g, ' ');
@@ -109,7 +126,7 @@
       b.appendChild(el('time', null, fmtDate(p.date)));
       b.appendChild(el('h3', null, p.title));
       b.appendChild(el('p', null, excerpt(p)));
-      b.appendChild(el('span', 'post-author', 'By ' + p.author));
+      b.appendChild(byline(p));
       a.appendChild(b);
       listEl.appendChild(a);
     });
@@ -121,7 +138,7 @@
     var back = el('p', 'back-link'); var ba = el('a', null, 'All posts'); ba.href = '/blog'; back.appendChild(ba); postEl.appendChild(back);
     postEl.appendChild(el('time', 'post-date', fmtDate(p.date)));
     postEl.appendChild(el('h2', null, p.title));
-    postEl.appendChild(el('p', 'post-author', 'By ' + p.author));
+    postEl.appendChild(byline(p));
     if (p.photos.length) {
       var g = el('div', 'post-photos' + (p.photos.length === 1 ? ' one' : ''));
       p.photos.forEach(function (u) {
@@ -134,13 +151,17 @@
     window.scrollTo(0, 0);
   }
 
+  var members = fetch('/data/members.json').then(function (r) { return r.json(); }).catch(function () { return {}; });
   var builtIn = fetch('/data/posts.json').then(function (r) { return r.json(); }).catch(function () { return []; });
-  var sheet = window.BLOG_SHEET_CSV
-    ? fetch(window.BLOG_SHEET_CSV, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(fromSheet).catch(function () { return []; })
-    : Promise.resolve([]);
+  var sheet = members.then(function (m) {
+    MEMBERS = m || {};
+    return window.BLOG_SHEET_CSV
+      ? fetch(window.BLOG_SHEET_CSV, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(fromSheet).catch(function () { return []; })
+      : [];
+  });
 
   Promise.all([sheet, builtIn]).then(function (res) {
-    var posts = res[0].concat(res[1]).map(function (p) { p.photos = p.photos || []; return p; })
+    var posts = res[0].concat(res[1]).map(function (p) { p.photos = p.photos || []; if (!p.member && p.memberId) { p.member = MEMBERS[p.memberId]; if (p.member) p.author = p.member.name; } return p; })
       .sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
     statusEl.hidden = true;
     var want = new URLSearchParams(location.search).get('post');

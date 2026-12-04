@@ -438,3 +438,10 @@ a.event .tag{color:var(--ember)}
 .post-body p{color:var(--text);margin:0 0 18px;line-height:1.75}
 .post-body a{color:var(--ember);text-decoration:underline;text-underline-offset:3px;word-break:break-word}
 @media(max-width:640px){.post-card{grid-template-columns:1fr}}
+.post-byline{display:flex;align-items:center;gap:10px;margin-top:4px}
+.post-byline span{display:flex;flex-direction:column;line-height:1.25}
+.post-byline b{font-size:.9rem;font-weight:600;color:var(--text)}
+.post-byline small{font-size:.78rem;color:var(--muted)}
+.post-avatar{width:36px;height:36px;border-radius:50%;object-fit:cover;background:#11151f;flex:0 0 36px}
+.post .post-byline{margin:10px 0 0}
+.post .post-avatar{width:44px;height:44px;flex-basis:44px}
