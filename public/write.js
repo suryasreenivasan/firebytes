@@ -2,9 +2,10 @@
 // members' posts wait until an officer approves them here.
 (function () {
   var API = window.BLOG_API || '';
-  var STORE = 'firebytes-posting-key';
   var $ = function (id) { return document.getElementById(id); };
-  var key = localStorage.getItem(STORE) || '';
+  // The key is never saved: it lives only in this page until you publish, sign out or leave.
+  try { localStorage.removeItem('firebytes-posting-key'); } catch (e) {}
+  var key = '';
   var me = null, members = {}, photos = [];
   var ROLE_NOTE = {
     captain: 'Captain: your posts go live right away, and you can approve or delete any post',
@@ -29,12 +30,11 @@
 
   // ---- Sign in ----
   function signIn() {
-    $('signin-error').textContent = '';
+    $('signin-error').textContent = ''; $('signin-error').classList.remove('ok');
     if (!key) { $('signin').hidden = false; $('editor').hidden = true; return; }
     Promise.all([call('GET', '/api/me'), fetch('/data/members.json').then(function (r) { return r.json(); })])
       .then(function (res) {
         me = res[0]; members = res[1] || {};
-        localStorage.setItem(STORE, key);
         var m = members[me.member] || { name: me.member, role: '' };
         var who = $('who'); who.innerHTML = '';
         var img = el('img', 'post-avatar'); img.alt = '';
@@ -46,7 +46,7 @@
         who.appendChild(t);
         var out = el('button', 'btn btn-ghost', 'Sign out'); out.type = 'button';
         out.addEventListener('click', function () {
-          localStorage.removeItem(STORE); key = ''; me = null; $('key').value = ''; signIn();
+          signOut();
         });
         who.appendChild(out);
         $('publish').textContent = canApprove() ? 'Publish' : 'Send for approval';
@@ -54,10 +54,16 @@
         loadManage();
       })
       .catch(function (e) {
-        localStorage.removeItem(STORE);
+        key = '';
         $('signin').hidden = false; $('editor').hidden = true;
         $('signin-error').textContent = e.message;
       });
+  }
+
+  function signOut(message) {
+    key = ''; me = null; $('key').value = '';
+    $('signin').hidden = false; $('editor').hidden = true;
+    $('signin-error').textContent = message || '';
   }
 
   $('signin').addEventListener('submit', function (e) {
@@ -115,13 +121,12 @@
     }).then(function (res) {
       $('post-form').reset(); photos = []; drawPreviews();
       var s = $('post-status');
-      if (res.status === 'pending') {
-        s.textContent = 'Sent for approval. It will appear on the blog once an officer approves it.';
-      } else {
-        s.textContent = 'Published. ';
-        var a = el('a', null, 'View your post'); a.href = '/blog?post=p-' + res.id; s.appendChild(a);
-      }
-      loadManage();
+      var done = res.status === 'pending'
+        ? 'Sent for approval. It will appear on the blog once an officer approves it.'
+        : 'Published! Your post is on the blog now.';
+      signOut();
+      var note = $('signin-error'); note.textContent = done + ' Enter your key again to write another post.';
+      note.classList.add('ok');
     }).catch(function (err) {
       $('post-status').textContent = err.message;
     }).then(function () { btn.disabled = false; });

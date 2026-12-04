@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=14">
+<link rel="stylesheet" href="styles.css?v=15">
 </head>
 <body>
 <header class="nav" id="nav">
@@ -47,8 +47,7 @@
 </header>
 <section id="write">
   <div class="wrap">
-    <p class="back-link"><a href="/blog">Back to the blog</a></p>
-    <div class="sec-head">
+        <div class="sec-head">
       <h2>Write a blog post</h2>
       <p>For every Firebytes member. Officers&rsquo; posts go live right away; other members&rsquo; posts appear after an officer approves them.</p>
     </div>
@@ -59,7 +58,7 @@
         <input id="key" type="password" placeholder="FBK-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" spellcheck="false" autocomplete="off">
         <button class="btn btn-primary" type="submit">Sign in</button>
       </div>
-      <p class="write-hint">Your key was sent to you privately. This browser remembers it until you sign out.</p>
+      <p class="write-hint">Your key was sent to you privately. You enter it each time you write a post, and it is never saved on this device.</p>
       <p class="write-error" id="signin-error" role="alert"></p>
     </form>
 
@@ -99,6 +98,6 @@
 </footer>
 <script src="blog-config.js?v=2"></script>
 <script src="site.js?v=5" defer></script>
-<script src="write.js?v=2" defer></script>
+<script src="write.js?v=3" defer></script>
 </body>
 </html>

@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+Disallow: /write
+Disallow: /write.html

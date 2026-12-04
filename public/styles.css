@@ -493,3 +493,4 @@ a.event .tag{color:var(--ember)}
 .manage-body{white-space:pre-wrap;color:var(--muted);font-size:.9rem;margin:8px 0}
 .manage-actions{display:flex;gap:8px}
 .manage-actions .btn{margin-left:0;padding:6px 14px;font-size:.82rem}
+.write-error.ok{color:#6fdc9b}
