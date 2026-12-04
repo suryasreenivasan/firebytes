@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=16">
+<link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
 <header class="nav" id="nav">
@@ -51,6 +51,13 @@
       <h2 id="ev-name">Event results</h2>
       <p id="ev-meta">Loading results from FTCScout&hellip;</p>
     </div>
+    <div class="ev-loading" id="ev-loading" role="status" aria-live="polite">
+      <div class="orb"><span class="core"></span><span class="sat"><i></i></span><span class="sat s2"><i></i></span></div>
+      <span class="cad-step" id="ev-step">Contacting FTCScout&hellip;</span>
+      <p id="ev-step-note">Live results can take a few seconds to arrive.</p>
+      <div class="cad-bar"><i></i></div>
+    </div>
+    <div class="ev-body" id="ev-body">
     <div class="stat-tiles" id="ev-tiles" aria-live="polite"></div>
     <h3 class="sub-head" style="margin-top:40px">Our matches</h3>
     <div class="table-wrap">
@@ -61,6 +68,7 @@
     </div>
     <div id="ev-awards"></div>
     <p class="data-note" id="ev-source">Results from <a href="https://ftcscout.org/teams/32734" target="_blank" rel="noopener">FTCScout</a>.</p>
+    </div>
   </div>
 </section>
 <footer>
@@ -73,6 +81,6 @@
   </div>
 </footer>
 <script src="site.js?v=6" defer></script>
-<script src="event.js?v=1" defer></script>
+<script src="event.js?v=2" defer></script>
 </body>
 </html>
