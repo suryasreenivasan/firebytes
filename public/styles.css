@@ -445,3 +445,4 @@ a.event .tag{color:var(--ember)}
 .post-avatar{width:36px;height:36px;border-radius:50%;object-fit:cover;background:#11151f;flex:0 0 36px}
 .post .post-byline{margin:10px 0 0}
 .post .post-avatar{width:44px;height:44px;flex-basis:44px}
+.log-item--text{grid-template-columns:1fr;padding:22px 24px}
