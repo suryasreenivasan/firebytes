@@ -1,12 +1,14 @@
 {
   "name": "firebytes",
   "compatibility_date": "2026-11-01",
-  // Blog API: /api/* runs worker/index.js. Everything else is the static site.
+  // Blog API: /api/* runs worker/index.js. Page visits on workers.dev redirect to firebytes32734.com.
   "main": "worker/index.js",
   "assets": {
     // The website lives in ./public. /team serves public/team.html, and so on.
     "directory": "./public",
     "binding": "ASSETS",
+    // Run the Worker first so workers.dev page visits can be sent to firebytes32734.com.
+    "run_worker_first": true,
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
   },
