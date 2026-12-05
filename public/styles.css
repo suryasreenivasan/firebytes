@@ -411,6 +411,7 @@ a.event .tag{color:var(--ember)}
 .outreach-log{list-style:none;margin:0;padding:0;display:grid;gap:16px}
 .log-item{display:grid;grid-template-columns:220px 1fr;gap:24px;align-items:start;border:1px solid var(--line);border-radius:16px;background:var(--bg2);padding:16px}
 .log-photo{display:block;padding:0;border:0;border-radius:12px;overflow:hidden;aspect-ratio:4/3;cursor:zoom-in;background:#0b0e15}
+.log-photo--tall{aspect-ratio:3/4}
 .log-photo img{width:100%;height:100%;object-fit:cover;display:block}
 .log-body time{font-size:.85rem;color:var(--ember)}
 .log-body h3{font-size:1.2rem;margin:4px 0 8px}
@@ -512,3 +513,9 @@ b.to-profile:hover{text-decoration:underline}
 .log-link{margin:-2px 0 10px}
 .log-link a{color:var(--ember);font-weight:600;font-size:.9rem}
 .log-link a:hover{text-decoration:underline}
+
+.icon svg,.ig-badge svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.icon{color:var(--ember)}
+.ig-badge{color:#fff}
+.ig-badge svg{width:26px;height:26px}
+.contact-card .icon svg{width:19px;height:19px}
