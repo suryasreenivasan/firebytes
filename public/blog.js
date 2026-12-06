@@ -95,6 +95,8 @@
     window.scrollTo(0, 0);
   }
 
+  // Posts dated in the future stay hidden until that day (local time).
+  var now = new Date(), TODAY = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
   var members = fetch('/data/members.json').then(function (r) { return r.json(); }).catch(function () { return {}; });
   var builtIn = fetch('/data/posts.json').then(function (r) { return r.json(); }).catch(function () { return []; });
   var live = API ? fetch(API + '/api/posts').then(function (r) { return r.json(); }).then(function (j) { return j.posts || []; }).catch(function () { return []; }) : Promise.resolve([]);
@@ -105,7 +107,7 @@
       p.photos = p.photos || [];
       p.member = MEMBERS[p.member || p.memberId] || null;
       return p;
-    }).sort(function (a, b) { return (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0); });
+    }).filter(function (p) { return !p.date || p.date <= TODAY; }).sort(function (a, b) { return (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0); });
     statusEl.hidden = true;
     var want = new URLSearchParams(location.search).get('post');
     var match = want && posts.filter(function (p) { return slug(p) === want; })[0];
