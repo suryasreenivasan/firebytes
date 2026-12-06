@@ -519,3 +519,13 @@ b.to-profile:hover{text-decoration:underline}
 .ig-badge{color:#fff}
 .ig-badge svg{width:26px;height:26px}
 .contact-card .icon svg{width:19px;height:19px}
+.lb-frame{overflow:hidden;border-radius:12px;box-shadow:0 30px 90px rgba(0,0,0,.75)}
+.lb-frame.no-photo{overflow:visible;box-shadow:none}
+.lb-img{box-shadow:none}
+.lb.is-person .lb-frame{border-radius:20px}
+.lb-img{transform-origin:0 0;transition:transform .12s ease-out;cursor:zoom-in}
+.lb-frame.zoomed .lb-img{cursor:grab;touch-action:none}
+.lb-frame.dragging .lb-img{cursor:grabbing;transition:none}
+.lb-frame.zoomed .lb-spin{display:none}
+.lb-hint{display:block;font-size:.78rem;color:rgba(223,231,245,.6);margin-top:6px}
+@media(hover:none){.lb-hint{display:none}}

@@ -70,7 +70,7 @@ if (/\.html$/.test(location.pathname)) {
     '<button class="lb-nav lb-next" type="button" aria-label="Next">&#8250;</button>' +
     '<figure class="lb-stage">' +
       '<div class="lb-frame"><img class="lb-img" alt=""><div class="lb-initial"></div><span class="lb-spin"></span></div>' +
-      '<figcaption class="lb-cap"><b></b><span></span></figcaption>' +
+      '<figcaption class="lb-cap"><b></b><span></span><small class="lb-hint">Scroll or double-click to zoom, drag to move around</small></figcaption>' +
     '</figure>';
   document.body.appendChild(lb);
 
@@ -92,6 +92,7 @@ if (/\.html$/.test(location.pathname)) {
     var full = el.getAttribute('data-full');
     var fallback = el.getAttribute('data-fallback');
     var my = ++token;
+    resetZoom();
 
     capTitle.textContent = el.getAttribute('data-title') || '';
     capSub.textContent = el.getAttribute('data-sub') || '';
@@ -139,6 +140,7 @@ if (/\.html$/.test(location.pathname)) {
     lb.setAttribute('aria-hidden', 'true');
     document.documentElement.classList.remove('lb-open');
     img.removeAttribute('src');
+    resetZoom();
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
   }
 
@@ -174,10 +176,57 @@ if (/\.html$/.test(location.pathname)) {
     else if (e.key === 'ArrowRight') show(index + 1);
   });
 
+  // ---- Zoom: scroll wheel zooms toward the cursor, drag to move around, double-click to toggle ----
+  var z = 1, tx = 0, ty = 0, drag = null, MAXZ = 5;
+  function applyZoom(){
+    img.style.transform = z > 1 ? 'translate(' + tx + 'px,' + ty + 'px) scale(' + z + ')' : '';
+    frame.classList.toggle('zoomed', z > 1);
+  }
+  function clampPan(){
+    var w = frame.clientWidth, h = frame.clientHeight;
+    tx = Math.min(0, Math.max(w - w * z, tx));
+    ty = Math.min(0, Math.max(h - h * z, ty));
+  }
+  function zoomTo(nz, cx, cy){
+    nz = Math.max(1, Math.min(MAXZ, nz));
+    var r = frame.getBoundingClientRect();
+    var px = cx - r.left, py = cy - r.top;
+    tx = px - (px - tx) * (nz / z);
+    ty = py - (py - ty) * (nz / z);
+    z = nz;
+    if (z <= 1.01) { z = 1; tx = ty = 0; }
+    clampPan(); applyZoom();
+  }
+  function resetZoom(){ z = 1; tx = ty = 0; drag = null; applyZoom(); }
+  frame.addEventListener('wheel', function(e){
+    if (frame.classList.contains('no-photo')) return;
+    e.preventDefault();
+    zoomTo(z * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), e.clientX, e.clientY);
+  }, { passive: false });
+  frame.addEventListener('dblclick', function(e){
+    if (frame.classList.contains('no-photo')) return;
+    zoomTo(z > 1 ? 1 : 2.5, e.clientX, e.clientY);
+  });
+  frame.addEventListener('pointerdown', function(e){
+    if (z <= 1) return;
+    drag = { x: e.clientX - tx, y: e.clientY - ty, id: e.pointerId };
+    frame.setPointerCapture(e.pointerId);
+    frame.classList.add('dragging');
+    e.preventDefault();
+  });
+  frame.addEventListener('pointermove', function(e){
+    if (!drag || e.pointerId !== drag.id) return;
+    tx = e.clientX - drag.x; ty = e.clientY - drag.y; clampPan(); applyZoom();
+  });
+  function endDrag(){ drag = null; frame.classList.remove('dragging'); }
+  frame.addEventListener('pointerup', endDrag);
+  frame.addEventListener('pointercancel', endDrag);
+  window.addEventListener('resize', function(){ if (z > 1) { clampPan(); applyZoom(); } });
+
   // Swipe left/right on phones to move between photos, swipe down to close.
   var sx = 0, sy = 0, tracking = false;
   lb.addEventListener('touchstart', function(e){
-    if (e.touches.length !== 1) { tracking = false; return; }
+    if (e.touches.length !== 1 || z > 1) { tracking = false; return; }
     tracking = true; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
   }, { passive: true });
   lb.addEventListener('touchend', function(e){
