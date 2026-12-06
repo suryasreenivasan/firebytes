@@ -6,13 +6,19 @@
   // The key is never saved: it lives only in this page until you publish, sign out or leave.
   try { localStorage.removeItem('firebytes-posting-key'); } catch (e) {}
   var key = '';
-  var me = null, members = {}, photos = [];
+  // photos: new uploads (data URLs) or, when editing, addresses of the post's existing photos.
+  var me = null, members = {}, photos = [], editing = null;
   var ROLE_NOTE = {
-    captain: 'Captain: your posts go live right away, and you can approve or delete any post',
+    captain: 'Captain: your posts go live right away, and you can approve, edit or delete any post',
     officer: 'Officer: your posts go live right away, and you approve members’ posts',
     member: 'Your posts appear on the blog after an officer approves them'
   };
 
+  function photoURL(u) { return /^\/api\//.test(u) ? API + u : u; }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
   function canApprove() { return !!me && (me.role === 'captain' || me.role === 'officer'); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function call(method, path, body) {
@@ -49,7 +55,7 @@
           signOut();
         });
         who.appendChild(out);
-        $('publish').textContent = canApprove() ? 'Publish' : 'Send for approval';
+        stopEditing();
         $('signin').hidden = true; $('editor').hidden = false;
         loadManage();
       })
@@ -61,7 +67,7 @@
   }
 
   function signOut(message) {
-    key = ''; me = null; $('key').value = '';
+    key = ''; me = null; $('key').value = ''; stopEditing();
     $('signin').hidden = false; $('editor').hidden = true;
     $('signin-error').textContent = message || '';
   }
@@ -94,7 +100,7 @@
     var box = $('previews'); box.innerHTML = '';
     photos.forEach(function (data, i) {
       var f = el('div', 'write-preview');
-      var img = el('img'); img.src = data; img.alt = ''; f.appendChild(img);
+      var img = el('img'); img.src = /^data:/.test(data) ? data : photoURL(data); img.alt = ''; f.appendChild(img);
       var x = el('button', null, '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove photo');
       x.addEventListener('click', function () { photos.splice(i, 1); drawPreviews(); });
       f.appendChild(x); box.appendChild(f);
@@ -110,10 +116,47 @@
     e.target.value = '';
   });
 
+  // ---- Editing an existing post: the same form, filled in ----
+  function startEditing(p) {
+    editing = p;
+    $('f-title').value = p.title || ''; $('f-summary').value = p.summary || '';
+    $('f-date').value = p.date || ''; $('f-body').value = p.body || '';
+    photos = (p.photos || []).slice(0, 6); drawPreviews();
+    $('form-head').textContent = 'Editing: ' + p.title;
+    $('publish').textContent = 'Save changes';
+    $('cancel-edit').hidden = false;
+    $('post-status').textContent = '';
+    $('post-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function stopEditing() {
+    editing = null;
+    $('post-form').reset(); photos = []; drawPreviews();
+    $('form-head').textContent = 'New post';
+    $('publish').textContent = canApprove() ? 'Publish' : 'Send for approval';
+    $('cancel-edit').hidden = true;
+  }
+  $('cancel-edit').addEventListener('click', function () { stopEditing(); $('post-status').textContent = ''; });
+
   // ---- Publish ----
   $('post-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var btn = $('publish'); btn.disabled = true;
+    if (editing) {
+      $('post-status').textContent = 'Saving…';
+      call('PUT', '/api/posts/' + encodeURIComponent(editing.id), {
+        title: $('f-title').value, summary: $('f-summary').value, date: $('f-date').value,
+        body: $('f-body').value, photos: photos
+      }).then(function (res) {
+        stopEditing();
+        $('post-status').textContent = res.status === 'pending'
+          ? 'Saved. Your changes will appear on the blog after an officer approves them.'
+          : 'Saved. The blog shows your changes within a minute.';
+        loadManage();
+      }).catch(function (err) {
+        $('post-status').textContent = err.message;
+      }).then(function () { btn.disabled = false; });
+      return;
+    }
     $('post-status').textContent = canApprove() ? 'Publishing…' : 'Sending…';
     call('POST', '/api/posts', {
       title: $('f-title').value, summary: $('f-summary').value, date: $('f-date').value,
@@ -135,10 +178,13 @@
   // ---- Your posts, and posts waiting for approval ----
   function loadManage() {
     var box = $('manage'); box.innerHTML = '';
+    $('manage-head').textContent = me.role === 'captain' ? 'All posts' : 'Your posts and posts to review';
     call('GET', '/api/manage').then(function (j) {
       var posts = (j.posts || []).filter(function (p) {
         return me.role === 'captain' || p.member === me.member || (canApprove() && p.status === 'pending');
-      }).sort(function (a, b) { return (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1); });
+      }).sort(function (a, b) {
+        return (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || (b.date || '').localeCompare(a.date || '');
+      });
       if (!posts.length) { box.appendChild(el('p', 'muted', 'No posts yet.')); return; }
       posts.forEach(function (p) {
         var pending = p.status === 'pending';
@@ -150,9 +196,10 @@
           d.appendChild(el('p', 'manage-body', p.body));
           info.appendChild(d);
         } else {
-          var t = el('a', null, p.title); t.href = '/blog?post=p-' + p.id; info.appendChild(t);
+          var t = el('a', null, p.title); t.href = '/blog?post=' + (p.legacy || 'p-' + p.id); info.appendChild(t);
         }
-        info.appendChild(el('span', 'muted', (pending ? 'Waiting for approval. ' : '') + p.date + ', by ' + ((members[p.member] || {}).name || p.member)));
+        var scheduled = !pending && p.date > today();
+        info.appendChild(el('span', 'muted', (pending ? 'Waiting for approval. ' : '') + (scheduled ? 'Scheduled: appears on the blog on ' : '') + p.date + ', by ' + ((members[p.member] || {}).name || p.member)));
         row.appendChild(info);
 
         var actions = el('div', 'manage-actions');
@@ -163,12 +210,20 @@
           });
           actions.appendChild(ok);
         }
+        if (mine || me.role === 'captain') {
+          var edit = el('button', 'btn btn-ghost', 'Edit'); edit.type = 'button';
+          edit.addEventListener('click', function () { startEditing(p); });
+          actions.appendChild(edit);
+        }
         if (mine || me.role === 'captain' || (canApprove() && pending)) {
           var label = pending && !mine ? 'Reject' : 'Delete';
           var del = el('button', 'btn btn-ghost', label); del.type = 'button';
           del.addEventListener('click', function () {
             if (!confirm(label + ' "' + p.title + '"? This cannot be undone.')) return;
-            call('DELETE', '/api/posts/' + encodeURIComponent(p.id)).then(loadManage).catch(function (err) { alert(err.message); });
+            call('DELETE', '/api/posts/' + encodeURIComponent(p.id)).then(function () {
+              if (editing && editing.id === p.id) stopEditing();
+              loadManage();
+            }).catch(function (err) { alert(err.message); });
           });
           actions.appendChild(del);
         }

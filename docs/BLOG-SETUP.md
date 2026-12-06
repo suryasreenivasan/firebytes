@@ -6,7 +6,9 @@ Every member can post straight from the website at https://firebytes32734.com/wr
 
 - Each member has a personal **posting key** (`FBK-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX`). Keys are kept in a private file outside this repository and sent to each person individually.
 - On /write, a member enters their key each time they post (it is never saved), writes the post, adds up to 6 photos and clicks **Publish**. The post appears on /blog with their photo, name and role (right away for officers, after approval for members).
-- Officers see members' posts waiting for approval on /write and can approve or reject them. Everyone can delete their own posts; captains can delete any post.
+- Officers see members' posts waiting for approval on /write and can approve or reject them.
+- Everyone can edit or delete their own posts. Captains see every post on /write, including scheduled ones, and can edit or delete any of them. When a member edits a published post, it goes back for approval.
+- A post dated in the future stays hidden on /blog until that day.
 - Photos are resized in the browser to 1600 px before upload.
 
 ## Where things live
@@ -15,7 +17,7 @@ Every member can post straight from the website at https://firebytes32734.com/wr
 - Posts and photos are stored in a SQLite-backed Durable Object on Cloudflare's free plan.
 - `worker/keys.json`: SHA-256 hashes of the posting keys, who each belongs to, and their role (`captain`, `officer` or `member`). The keys themselves are never stored here, and a 125-bit key can't be recovered from its hash.
 - `public/data/members.json`: names, roles and photos shown on posts.
-- `public/data/posts.json`: built-in posts that always show.
+- `public/data/posts.json`: built-in posts. The blog API copies each one into its store once (matched by date and title), and from then on it is edited or deleted on /write like any other post. Changing a post in this file afterwards does nothing; adding a new post here does copy it in. The blog only reads this file if the API can't be reached.
 
 ## Adding a member, changing a role, or replacing a lost key
 

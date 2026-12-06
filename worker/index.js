@@ -4,6 +4,8 @@
 // Posts and photos are stored in one SQLite-backed Durable Object.
 import { DurableObject } from 'cloudflare:workers';
 import KEYS from './keys.json';
+// Built-in posts from the website. Each is copied into the blog store once, then managed on /write like any other post.
+import BUILT_IN from '../public/data/posts.json';
 
 const canApprove = (who) => who.role === 'captain' || who.role === 'officer';
 
@@ -20,7 +22,7 @@ function corsHeaders(request) {
   const h = { Vary: 'Origin' };
   if (origin && (ALLOWED_ORIGINS.includes(origin) || origin === self)) {
     h['Access-Control-Allow-Origin'] = origin;
-    h['Access-Control-Allow-Methods'] = 'GET, POST, DELETE, OPTIONS';
+    h['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS';
     h['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
     h['Access-Control-Max-Age'] = '86400';
   }
@@ -73,6 +75,30 @@ function cleanText(v, max) {
   return typeof v === 'string' ? v.replace(/\r\n/g, '\n').trim().slice(0, max) : '';
 }
 
+// Same address the blog has always used for built-in posts, so old links keep working.
+function legacySlug(p) {
+  return (p.date ? p.date + '-' : '') + String(p.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+}
+
+// Turns uploaded photos (data URLs) into bytes, or returns an error message.
+function decodePhoto(p) {
+  const b64 = typeof p === 'string' ? p.replace(/^data:image\/[a-z]+;base64,/, '') : '';
+  let bytes;
+  try { bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); } catch { return { error: 'One of the photos could not be read.' }; }
+  if (bytes.length > LIMITS.photoBytes) return { error: 'One of the photos is too large.' };
+  const type = sniffImage(bytes);
+  if (!type) return { error: 'Photos must be JPEG, PNG or WebP.' };
+  return { bytes, type };
+}
+
+function readPost(input) {
+  const title = cleanText(input.title, LIMITS.title);
+  const summary = cleanText(input.summary, LIMITS.summary);
+  const body = cleanText(input.body, LIMITS.body);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(input.date || '') ? input.date : new Date().toISOString().slice(0, 10);
+  return { title, summary, body, date };
+}
+
 export class BlogStore extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -82,14 +108,42 @@ export class BlogStore extends DurableObject {
       body TEXT NOT NULL, date TEXT NOT NULL, created INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'published')`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS images (
       id TEXT PRIMARY KEY, post TEXT NOT NULL, seq INTEGER NOT NULL, type TEXT NOT NULL, data BLOB NOT NULL)`);
+    // Added later: a photo can point at a picture on the website (url) instead of stored bytes,
+    // and built-in posts keep their old address (legacy).
+    try { this.sql.exec('ALTER TABLE images ADD COLUMN url TEXT'); } catch (e) {}
+    try { this.sql.exec('ALTER TABLE posts ADD COLUMN legacy TEXT'); } catch (e) {}
+    this.sql.exec('CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY)');
+    this.seedBuiltIn();
+  }
+
+  // Copies each built-in post in once. A post that was edited or deleted here is never copied again.
+  seedBuiltIn() {
+    (Array.isArray(BUILT_IN) ? BUILT_IN : []).forEach((p, i) => {
+      if (!p || !p.title || !p.body) return;
+      const key = legacySlug(p);
+      if (this.sql.exec('SELECT key FROM seeded WHERE key = ?', key).toArray().length) return;
+      const id = crypto.randomUUID();
+      this.sql.exec('INSERT INTO posts (id, member, title, summary, body, date, created, status, legacy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        id, p.memberId || 'surya-sreenivasan', p.title, p.summary || '', p.body, p.date || '', i, 'published', key);
+      (p.photos || []).slice(0, LIMITS.photos).forEach((u, n) => {
+        this.sql.exec('INSERT INTO images (id, post, seq, type, data, url) VALUES (?, ?, ?, ?, ?, ?)',
+          crypto.randomUUID(), id, n, 'url', new Uint8Array(0).buffer, String(u));
+      });
+      this.sql.exec('INSERT INTO seeded (key) VALUES (?)', key);
+    });
+  }
+
+  photoRows(postId) {
+    return this.sql.exec('SELECT id, url FROM images WHERE post = ? ORDER BY seq', postId).toArray()
+      .map((r) => ({ id: r.id, src: r.url || '/api/img/' + r.id }));
   }
 
   photosFor(postId) {
-    return this.sql.exec('SELECT id FROM images WHERE post = ? ORDER BY seq', postId).toArray().map((r) => '/api/img/' + r.id);
+    return this.photoRows(postId).map((r) => r.src);
   }
 
   listPosts(where = "status = 'published'", ...args) {
-    return this.sql.exec(`SELECT id, member, title, summary, body, date, created, status FROM posts WHERE ${where} ORDER BY date DESC, created DESC`, ...args)
+    return this.sql.exec(`SELECT id, member, title, summary, body, date, created, status, legacy FROM posts WHERE ${where} ORDER BY date DESC, created DESC`, ...args)
       .toArray().map((p) => ({ ...p, photos: this.photosFor(p.id) }));
   }
 
@@ -100,11 +154,11 @@ export class BlogStore extends DurableObject {
     if (request.method === 'GET' && parts[1] === 'health') return json({ ok: true });
 
     if (request.method === 'GET' && parts[1] === 'posts' && parts.length === 2) {
-      return json({ posts: this.listPosts() }, 200, { 'Cache-Control': 'public, max-age=30' });
+      return json({ posts: this.listPosts(), seeded: true }, 200, { 'Cache-Control': 'public, max-age=30' });
     }
 
     if (request.method === 'GET' && parts[1] === 'img' && parts[2]) {
-      const row = this.sql.exec('SELECT type, data FROM images WHERE id = ?', parts[2]).toArray()[0];
+      const row = this.sql.exec('SELECT type, data FROM images WHERE id = ? AND url IS NULL', parts[2]).toArray()[0];
       if (!row) return json({ error: 'Not found' }, 404);
       return new Response(row.data, {
         headers: { 'Content-Type': row.type, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' },
@@ -138,23 +192,15 @@ export class BlogStore extends DurableObject {
       if (!who) return json({ error: 'That posting key is not valid.' }, 401);
       let input;
       try { input = await request.json(); } catch { return json({ error: 'Could not read the post.' }, 400); }
-      const title = cleanText(input.title, LIMITS.title);
-      const summary = cleanText(input.summary, LIMITS.summary);
-      const body = cleanText(input.body, LIMITS.body);
+      const { title, summary, body, date } = readPost(input);
       if (!title || !body) return json({ error: 'A post needs a title and some text.' }, 400);
-      const today = new Date().toISOString().slice(0, 10);
-      const date = /^\d{4}-\d{2}-\d{2}$/.test(input.date || '') ? input.date : today;
 
       const photos = Array.isArray(input.photos) ? input.photos.slice(0, LIMITS.photos) : [];
       const decoded = [];
       for (const p of photos) {
-        const b64 = typeof p === 'string' ? p.replace(/^data:image\/[a-z]+;base64,/, '') : '';
-        let bytes;
-        try { bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); } catch { return json({ error: 'One of the photos could not be read.' }, 400); }
-        if (bytes.length > LIMITS.photoBytes) return json({ error: 'One of the photos is too large.' }, 400);
-        const type = sniffImage(bytes);
-        if (!type) return json({ error: 'Photos must be JPEG, PNG or WebP.' }, 400);
-        decoded.push({ bytes, type });
+        const img = decodePhoto(p);
+        if (img.error) return json({ error: img.error }, 400);
+        decoded.push(img);
       }
 
       const id = crypto.randomUUID();
@@ -166,6 +212,43 @@ export class BlogStore extends DurableObject {
           crypto.randomUUID(), id, i, img.type, img.bytes.buffer);
       });
       return json({ id, status, photos: this.photosFor(id) }, 201);
+    }
+
+    // Edit a post: authors can edit their own, captains can edit any post.
+    // photos is the new list in order: addresses of photos the post already has, or new uploads (data URLs).
+    if (request.method === 'PUT' && parts[1] === 'posts' && parts[2] && parts.length === 3) {
+      const who = await memberFor(request);
+      if (!who) return json({ error: 'That posting key is not valid.' }, 401);
+      const post = this.sql.exec('SELECT member, status FROM posts WHERE id = ?', parts[2]).toArray()[0];
+      if (!post) return json({ error: 'That post no longer exists.' }, 404);
+      if (post.member !== who.id && who.role !== 'captain') return json({ error: 'You can only edit your own posts.' }, 403);
+      let input;
+      try { input = await request.json(); } catch { return json({ error: 'Could not read the post.' }, 400); }
+      const { title, summary, body, date } = readPost(input);
+      if (!title || !body) return json({ error: 'A post needs a title and some text.' }, 400);
+
+      const existing = new Map(this.photoRows(parts[2]).map((r) => [r.src, r.id]));
+      const wanted = Array.isArray(input.photos) ? input.photos.slice(0, LIMITS.photos) : [];
+      const plan = [];
+      for (const p of wanted) {
+        if (typeof p === 'string' && existing.has(p)) { plan.push({ keep: existing.get(p) }); continue; }
+        const img = decodePhoto(p);
+        if (img.error) return json({ error: img.error }, 400);
+        plan.push({ add: img });
+      }
+      const kept = new Set(plan.filter((x) => x.keep).map((x) => x.keep));
+      for (const id of existing.values()) if (!kept.has(id)) this.sql.exec('DELETE FROM images WHERE id = ?', id);
+      plan.forEach((x, i) => {
+        if (x.keep) this.sql.exec('UPDATE images SET seq = ? WHERE id = ?', i, x.keep);
+        else this.sql.exec('INSERT INTO images (id, post, seq, type, data) VALUES (?, ?, ?, ?, ?)',
+          crypto.randomUUID(), parts[2], i, x.add.type, x.add.bytes.buffer);
+      });
+
+      // A member's edit to a published post goes back for approval.
+      const status = canApprove(who) ? post.status : 'pending';
+      this.sql.exec('UPDATE posts SET title = ?, summary = ?, body = ?, date = ?, status = ? WHERE id = ?',
+        title, summary, body, date, status, parts[2]);
+      return json({ id: parts[2], status, photos: this.photosFor(parts[2]) });
     }
 
     if (request.method === 'DELETE' && parts[1] === 'posts' && parts[2]) {

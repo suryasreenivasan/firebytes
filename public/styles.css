@@ -529,3 +529,5 @@ b.to-profile:hover{text-decoration:underline}
 .lb-frame.zoomed .lb-spin{display:none}
 .lb-hint{display:block;font-size:.78rem;color:rgba(223,231,245,.6);margin-top:6px}
 @media(hover:none){.lb-hint{display:none}}
+.write-form-head{margin:0 0 4px;font-size:1.15rem}
+.write-actions .btn-ghost{margin-left:0}

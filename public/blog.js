@@ -1,4 +1,4 @@
-// Blog: posts written by officers on /write (stored by the blog API) plus built-in posts in data/posts.json.
+// Blog: posts from the blog API (written and managed on /write). data/posts.json is the fallback for the built-in posts.
 // Everything is rendered as text, never as HTML.
 (function () {
   var API = window.BLOG_API || '';
@@ -8,6 +8,7 @@
   var MEMBERS = {};
 
   function slug(p) {
+    if (p.legacy) return p.legacy;
     if (p.id) return 'p-' + p.id;
     return (p.date ? p.date + '-' : '') + p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
   }
@@ -99,11 +100,13 @@
   var now = new Date(), TODAY = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
   var members = fetch('/data/members.json').then(function (r) { return r.json(); }).catch(function () { return {}; });
   var builtIn = fetch('/data/posts.json').then(function (r) { return r.json(); }).catch(function () { return []; });
-  var live = API ? fetch(API + '/api/posts').then(function (r) { return r.json(); }).then(function (j) { return j.posts || []; }).catch(function () { return []; }) : Promise.resolve([]);
+  var live = API ? fetch(API + '/api/posts').then(function (r) { return r.json(); }).then(function (j) { return j && j.posts ? j : { posts: [] }; }).catch(function () { return { posts: [] }; }) : Promise.resolve({ posts: [] });
 
   Promise.all([members, live, builtIn]).then(function (res) {
     MEMBERS = res[0] || {};
-    var posts = res[1].concat(res[2]).map(function (p) {
+    // Once the blog API has imported the built-in posts (seeded), it holds every post, edits included.
+    // Until then, or if it can't be reached, the built-in posts come from data/posts.json.
+    var posts = (res[1].seeded ? res[1].posts : res[1].posts.concat(res[2])).map(function (p) {
       p.photos = p.photos || [];
       p.member = MEMBERS[p.member || p.memberId] || null;
       return p;

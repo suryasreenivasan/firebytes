@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=22">
+<link rel="stylesheet" href="styles.css?v=23">
 </head>
 <body>
 <header class="nav" id="nav">
@@ -68,6 +68,7 @@
     <div id="editor" hidden>
       <div class="write-who" id="who"></div>
       <form class="write-card" id="post-form">
+        <h3 class="write-form-head" id="form-head">New post</h3>
         <label for="f-title">Title</label>
         <input id="f-title" maxlength="120" required>
         <label for="f-summary">One-sentence summary <span>(optional, shown on the blog list)</span></label>
@@ -81,11 +82,12 @@
         <div class="write-previews" id="previews"></div>
         <div class="write-actions">
           <button class="btn btn-primary" type="submit" id="publish">Publish</button>
+          <button class="btn btn-ghost" type="button" id="cancel-edit" hidden>Cancel editing</button>
           <span class="write-status" id="post-status" role="status"></span>
         </div>
       </form>
 
-      <h3 class="sub-head" style="margin-top:40px">Your posts and posts to review</h3>
+      <h3 class="sub-head" style="margin-top:40px" id="manage-head">Your posts and posts to review</h3>
       <div id="manage"></div>
     </div>
   </div>
@@ -101,6 +103,6 @@
 </footer>
 <script src="blog-config.js?v=2"></script>
 <script src="site.js?v=7" defer></script>
-<script src="write.js?v=3" defer></script>
+<script src="write.js?v=4" defer></script>
 </body>
 </html>
