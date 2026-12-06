@@ -28,3 +28,13 @@ Every member can post straight from the website at https://firebytes32734.com/wr
 2. Send the key (first line) to the person privately.
 3. In `worker/keys.json`, add the hash (second line) with their member ID from `public/data/members.json` and their role. To promote someone, change their role. To revoke a key, delete its entry.
 4. Commit and push. Cloudflare redeploys within a minute or two.
+
+## Sign-in alerts on Robolyst
+
+Whenever someone signs in on /write, the member whose key was used gets a Robolyst message ("New sign-in with your blog posting key") with the time, rough location and device. Robolyst delivers it by email, phone push and in-app, so it works like Google's new sign-in alerts. If someone gets one they didn't expect, replace their key (see above).
+
+- It needs a Robolyst API key with write access, made in Robolyst under Settings > API keys. Messages come from whoever made that key.
+- Store it in Cloudflare as a secret, never in this repository: Workers & Pages > firebytes > Settings > Variables and Secrets > Add, type Secret, name `ROBOLYST_KEY`. Without it, sign-ins still work and no alerts are sent.
+- `worker/robolyst-members.json` maps each member ID to their Robolyst roster ID. Add new members there when you give them a key.
+- If an alert can't be sent, the reason is logged (Workers & Pages > firebytes > Logs).
+

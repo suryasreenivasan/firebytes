@@ -4,6 +4,8 @@
 // Posts and photos are stored in one SQLite-backed Durable Object.
 import { DurableObject } from 'cloudflare:workers';
 import KEYS from './keys.json';
+// Each member's Robolyst id, for sign-in alerts (see sendSignInAlert).
+import ROBOLYST_IDS from './robolyst-members.json';
 // Built-in posts from the website. Each is copied into the blog store once, then managed on /write like any other post.
 import BUILT_IN from '../public/data/posts.json';
 
@@ -36,8 +38,41 @@ function json(data, status = 200, extra = {}) {
   });
 }
 
+// Tells a member on Robolyst (email, push and in-app) that their posting key was just used to sign in,
+// like a new sign-in alert from Google. Needs the ROBOLYST_KEY secret: a Robolyst API key with write access.
+function describeDevice(ua) {
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'a web browser';
+  const os = /iPhone|iPad/.test(ua) ? 'iPhone or iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows'
+    : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux' : '';
+  return os ? browser + ' on ' + os : browser;
+}
+
+async function sendSignInAlert(env, member, request) {
+  const recipient = ROBOLYST_IDS[member];
+  if (!env.ROBOLYST_KEY || !recipient) return;
+  const cf = request.cf || {};
+  const where = [cf.city, cf.region, cf.country].filter(Boolean).join(', ');
+  const when = new Date().toLocaleString('en-US', { timeZone: 'America/Phoenix', dateStyle: 'medium', timeStyle: 'short' });
+  const body = [
+    'Your Firebytes posting key was just used to sign in to the blog at firebytes32734.com/write.',
+    'When: ' + when + ' (Arizona time)\n' + (where ? 'Where: near ' + where + '\n' : '') + 'Device: ' + describeDevice(request.headers.get('User-Agent') || ''),
+    "If this was you, you don't need to do anything. If it wasn't, tell a captain right away so they can turn off your key and send you a new one.",
+  ].join('\n\n');
+  try {
+    const res = await fetch('https://robolyst.org/api/v1/announcements', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + env.ROBOLYST_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'New sign-in with your blog posting key', body, recipientIds: [recipient], send: true }),
+    });
+    if (!res.ok) console.log('Sign-in alert for ' + member + ' failed: ' + res.status + ' ' + (await res.text()).slice(0, 300));
+  } catch (e) {
+    console.log('Sign-in alert for ' + member + ' failed: ' + e.message);
+  }
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) {
       // The website lives at firebytes32734.com; this Worker address only serves the blog API.
@@ -49,6 +84,11 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request) });
     const stub = env.BLOG.get(env.BLOG.idFromName('blog'));
     const res = await stub.fetch(request);
+    // A successful sign-in on /write: alert the member without slowing the sign-in down.
+    if (request.method === 'GET' && url.pathname === '/api/me' && res.ok) {
+      const who = await res.clone().json().catch(() => null);
+      if (who && who.member) ctx.waitUntil(sendSignInAlert(env, who.member, request));
+    }
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(corsHeaders(request))) out.headers.set(k, v);
     return out;
