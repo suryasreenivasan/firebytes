@@ -38,8 +38,6 @@ function json(data, status = 200, extra = {}) {
   });
 }
 
-// Tells a member on Robolyst (email, push and in-app) that their posting key was just used to sign in,
-// like a new sign-in alert from Google. Needs the ROBOLYST_KEY secret: a Robolyst API key with write access.
 function describeDevice(ua) {
   const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
     : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'a web browser';
@@ -48,27 +46,80 @@ function describeDevice(ua) {
   return os ? browser + ' on ' + os : browser;
 }
 
-async function sendSignInAlert(env, member, request) {
-  const recipient = ROBOLYST_IDS[member];
-  if (!env.ROBOLYST_KEY || !recipient) return;
+// The alert text, shared by the email and the Robolyst message.
+function signInDetails(request) {
   const cf = request.cf || {};
   const where = [cf.city, cf.region, cf.country].filter(Boolean).join(', ');
   const when = new Date().toLocaleString('en-US', { timeZone: 'America/Phoenix', dateStyle: 'medium', timeStyle: 'short' });
-  const body = [
-    'Your Firebytes posting key was just used to sign in to the blog at firebytes32734.com/write.',
-    'When: ' + when + ' (Arizona time)\n' + (where ? 'Where: near ' + where + '\n' : '') + 'Device: ' + describeDevice(request.headers.get('User-Agent') || ''),
-    "If this was you, you don't need to do anything. If it wasn't, tell a captain right away so they can turn off your key and send you a new one.",
-  ].join('\n\n');
+  return { when: when + ' (Arizona time)', where, device: describeDevice(request.headers.get('User-Agent') || '') };
+}
+
+const ALERT_INTRO = 'Your Firebytes posting key was just used to sign in to the blog at firebytes32734.com/write.';
+const ALERT_ADVICE = "If this was you, you don't need to do anything. If it wasn't, tell a captain right away so they can turn off your key and send you a new one.";
+
+function escapeHtml(t) {
+  return String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Email from alerts@firebytes32734.com, sent through Resend. Needs the RESEND_API_KEY secret and the member's
+// address in the MEMBER_EMAILS secret (JSON: {"member-id": "address", ...}). ALERT_REPLY_TO (optional) is where replies go.
+async function emailSignInAlert(env, member, d) {
+  let emails = {};
+  try { emails = JSON.parse(env.MEMBER_EMAILS || '{}'); } catch (e) { console.log('MEMBER_EMAILS is not valid JSON'); return false; }
+  const to = emails[member];
+  if (!env.RESEND_API_KEY || !to) return false;
+  const rows = [['When', d.when], ['Where', d.where ? 'Near ' + d.where : ''], ['Device', d.device]].filter((r) => r[1]);
+  const text = [ALERT_INTRO, rows.map((r) => r[0] + ': ' + r[1]).join('\n'), ALERT_ADVICE, 'Firebytes, FTC Team 32734'].join('\n\n');
+  const html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;color:#1b1f27">' +
+    '<h2 style="margin:0 0 12px;font-size:20px">New sign-in with your blog posting key</h2>' +
+    '<p style="margin:0 0 16px;line-height:1.5">' + escapeHtml(ALERT_INTRO) + '</p>' +
+    '<table style="border-collapse:collapse;margin:0 0 16px">' + rows.map((r) =>
+      '<tr><td style="padding:4px 16px 4px 0;color:#667085">' + r[0] + '</td><td style="padding:4px 0"><b>' + escapeHtml(r[1]) + '</b></td></tr>').join('') +
+    '</table><p style="margin:0 0 24px;line-height:1.5">' + escapeHtml(ALERT_ADVICE) + '</p>' +
+    '<p style="margin:0;color:#667085;font-size:13px">Firebytes, FTC Team 32734 &middot; <a href="https://firebytes32734.com" style="color:#e8590c">firebytes32734.com</a></p></div>';
+  const message = { from: 'Firebytes <alerts@firebytes32734.com>', to: [to], subject: 'New sign-in with your Firebytes blog key', text, html };
+  if (env.ALERT_REPLY_TO) message.reply_to = env.ALERT_REPLY_TO;
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(message),
+    });
+    if (res.ok) return true;
+    console.log('Sign-in email for ' + member + ' failed: ' + res.status + ' ' + (await res.text()).slice(0, 300));
+  } catch (e) {
+    console.log('Sign-in email for ' + member + ' failed: ' + e.message);
+  }
+  return false;
+}
+
+// Robolyst message (email, push and in-app), used when the email can't be sent. Needs the ROBOLYST_KEY secret.
+async function robolystSignInAlert(env, member, d) {
+  const recipient = ROBOLYST_IDS[member];
+  if (!env.ROBOLYST_KEY || !recipient) return false;
+  const body = [ALERT_INTRO,
+    'When: ' + d.when + (d.where ? '\nWhere: near ' + d.where : '') + '\nDevice: ' + d.device,
+    ALERT_ADVICE].join('\n\n');
   try {
     const res = await fetch('https://robolyst.org/api/v1/announcements', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + env.ROBOLYST_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: 'New sign-in with your blog posting key', body, recipientIds: [recipient], send: true }),
     });
-    if (!res.ok) console.log('Sign-in alert for ' + member + ' failed: ' + res.status + ' ' + (await res.text()).slice(0, 300));
+    if (res.ok) return true;
+    console.log('Sign-in alert for ' + member + ' failed: ' + res.status + ' ' + (await res.text()).slice(0, 300));
   } catch (e) {
     console.log('Sign-in alert for ' + member + ' failed: ' + e.message);
   }
+  return false;
+}
+
+// Tells a member their posting key was just used to sign in, like a new sign-in alert from Google:
+// by email from alerts@firebytes32734.com, or on Robolyst if the email can't be sent.
+async function sendSignInAlert(env, member, request) {
+  const d = signInDetails(request);
+  if (await emailSignInAlert(env, member, d)) return;
+  await robolystSignInAlert(env, member, d);
 }
 
 export default {

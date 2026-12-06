@@ -29,12 +29,20 @@ Every member can post straight from the website at https://firebytes32734.com/wr
 3. In `worker/keys.json`, add the hash (second line) with their member ID from `public/data/members.json` and their role. To promote someone, change their role. To revoke a key, delete its entry.
 4. Commit and push. Cloudflare redeploys within a minute or two.
 
-## Sign-in alerts on Robolyst
+## Sign-in alerts
 
-Whenever someone signs in on /write, the member whose key was used gets a Robolyst message ("New sign-in with your blog posting key") with the time, rough location and device. Robolyst delivers it by email, phone push and in-app, so it works like Google's new sign-in alerts. If someone gets one they didn't expect, replace their key (see above).
+Whenever someone signs in on /write, the member whose key was used gets an alert with the time, rough location and device, like Google's new sign-in alerts. If someone gets one they didn't expect, replace their key (see above).
 
-- It needs a Robolyst API key with write access, made in Robolyst under Settings > API keys. Messages come from whoever made that key.
-- Store it in Cloudflare as a secret, never in this repository: Workers & Pages > firebytes > Settings > Variables and Secrets > Add, type Secret, name `ROBOLYST_KEY`. Without it, sign-ins still work and no alerts are sent.
+The alert is an email from alerts@firebytes32734.com. If that can't be sent, it goes out as a Robolyst message instead (email, phone push and in-app). Each part only runs once its secrets are set. Secrets go in Cloudflare (Workers & Pages > firebytes > Settings > Variables and Secrets > Add, type Secret), never in this repository.
+
+Email (sent through Resend, free for up to 100 emails a day):
+1. Make a Resend account at resend.com, add the domain `firebytes32734.com`, and add the DNS records Resend lists in Porkbun (Domain Management > firebytes32734.com > DNS). They sit beside the existing mail-forwarding records and don't change them. Wait until Resend shows the domain as Verified.
+2. In Resend, create an API key with "Sending access" and save it in Cloudflare as `RESEND_API_KEY`.
+3. Save each member's email address in Cloudflare as `MEMBER_EMAILS`, as JSON keyed by member ID: `{"surya-sreenivasan": "address", "aahan-saxena": "address", ...}`. Members missing from it get the Robolyst message instead.
+4. Optional: `ALERT_REPLY_TO`, the address replies to an alert go to.
+
+Robolyst (backup):
+- Make a Robolyst API key with write access under Settings > API keys and save it in Cloudflare as `ROBOLYST_KEY`. Messages come from whoever made that key.
 - `worker/robolyst-members.json` maps each member ID to their Robolyst roster ID. Add new members there when you give them a key.
-- If an alert can't be sent, the reason is logged (Workers & Pages > firebytes > Logs).
 
+If an alert can't be sent, the reason is logged under Workers & Pages > firebytes > Logs.
