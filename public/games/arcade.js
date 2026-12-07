@@ -18,7 +18,7 @@
     var ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
     var overlay = document.getElementById('overlay');
     var scoreEl = document.getElementById('score'), bestEl = document.getElementById('best');
-    var g = { W: W, H: H, ctx: ctx, canvas: canvas, running: false, score: 0, time: 0, data: {} };
+    var g = { W: W, H: H, dpr: dpr, ctx: ctx, canvas: canvas, running: false, score: 0, time: 0, data: {} };
     var bestScore = best(cfg.key);
     function showBest() { if (bestEl) bestEl.textContent = bestScore ? bestScore : '–'; }
     showBest();
@@ -188,27 +188,69 @@
     ctx.restore();
   };
 
-  // A ball of pollen (the 2026-27 game piece).
-  A.pollen = function (ctx, x, y, r, glow) {
-    if (glow) { ctx.fillStyle = 'rgba(255,214,64,.18)'; ctx.beginPath(); ctx.arc(x, y, r * 1.8, 0, Math.PI * 2); ctx.fill(); }
-    var g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
-    g.addColorStop(0, '#fff6b8'); g.addColorStop(0.5, '#f5c92f'); g.addColorStop(1, '#a87d0c');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(120,80,0,.35)';
-    for (var i = 0; i < 5; i++) { var a = i * 1.26; ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5, r * 0.13, 0, Math.PI * 2); ctx.fill(); }
+  // ---- Game pieces: POLLEN (yellow) and NECTAR (red or blue) are plastic balls covered in holes. ----
+  // Each ball is drawn once into a small sprite (per color, size and spin step) and reused, so dozens stay smooth.
+  var BALL = {
+    pollen: ['#fff7c2', '#ffd83a', '#f0a900', '#7a4f00'],
+    red: ['#ffc2c2', '#ff4b4b', '#d01f2e', '#4d0610'],
+    blue: ['#c6e2ff', '#4b9bff', '#1b5fe0', '#081d5c']
   };
-
-  // Nectar: a glowing drop worth bonus points.
-  A.nectar = function (ctx, x, y, r) {
-    ctx.save(); ctx.translate(x, y);
-    ctx.fillStyle = 'rgba(56,189,248,.2)'; ctx.beginPath(); ctx.arc(0, 0, r * 1.9, 0, Math.PI * 2); ctx.fill();
-    var g = ctx.createLinearGradient(0, -r, 0, r); g.addColorStop(0, '#9be7ff'); g.addColorStop(1, '#1a8fd6');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -r * 1.3);
-    ctx.bezierCurveTo(r * 0.9, -r * 0.2, r, r * 0.4, 0, r); ctx.bezierCurveTo(-r, r * 0.4, -r * 0.9, -r * 0.2, 0, -r * 1.3); ctx.fill();
-    ctx.restore();
+  var HOLES = (function () {
+    var pts = [], n = 30, gold = Math.PI * (3 - Math.sqrt(5));
+    for (var i = 0; i < n; i++) { var y = 1 - (i + 0.5) * 2 / n, r = Math.sqrt(1 - y * y), a = i * gold; pts.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
+    return pts;
+  })();
+  var ballCache = {};
+  function ballSprite(kind, r, step) {
+    var key = kind + ':' + r + ':' + step;
+    if (ballCache[key]) return ballCache[key];
+    var k = 2, pad = 3, size = Math.ceil((r + pad) * 2 * k);
+    var c = document.createElement('canvas'); c.width = c.height = size;
+    var x = c.getContext('2d'); x.scale(k, k); x.translate(r + pad, r + pad);
+    var col = BALL[kind] || BALL.pollen;
+    var g = x.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
+    g.addColorStop(0, col[0]); g.addColorStop(0.45, col[1]); g.addColorStop(1, col[2]);
+    x.fillStyle = g; x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); x.fill();
+    // Holes: points on a sphere, turned by the spin step, foreshortened toward the edge.
+    var a = step / 16 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), tilt = 0.55, ct = Math.cos(tilt), st = Math.sin(tilt);
+    HOLES.forEach(function (p) {
+      var px = p[0] * ca + p[2] * sa, pz = -p[0] * sa + p[2] * ca, py = p[1];
+      var qy = py * ct - pz * st, qz = py * st + pz * ct;
+      if (qz < 0.12) return;
+      var hx = px * r * 0.98, hy = qy * r * 0.98, ang = Math.atan2(hy, hx), hr = r * 0.17;
+      x.fillStyle = col[3]; x.globalAlpha = 0.55 + 0.35 * qz;
+      x.beginPath(); x.ellipse(hx, hy, hr * qz, hr, ang, 0, Math.PI * 2); x.fill();
+      x.globalAlpha = 0.5 * qz; x.strokeStyle = col[0]; x.lineWidth = Math.max(0.6, r * 0.04);
+      x.beginPath(); x.ellipse(hx, hy, hr * qz, hr, ang, 0.2 * Math.PI, 0.9 * Math.PI); x.stroke();
+    });
+    x.globalAlpha = 1;
+    var sh = x.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.4, 0, 0, r * 1.02);
+    sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(0.75, 'rgba(0,0,0,.08)'); sh.addColorStop(1, 'rgba(0,0,0,.45)');
+    x.fillStyle = sh; x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.75)'; x.beginPath(); x.ellipse(-r * 0.38, -r * 0.45, r * 0.24, r * 0.14, -0.6, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 1; x.beginPath(); x.arc(0, 0, r - 0.5, 0, Math.PI * 2); x.stroke();
+    var out = { c: c, half: (r + pad) };
+    ballCache[key] = out; return out;
+  }
+  // Draw a ball. spin is any angle (radians) so rolling balls turn as they move.
+  A.ball = function (ctx, x, y, r, kind, spin, glow) {
+    r = Math.max(3, Math.round(r));
+    if (glow) {
+      var gc = kind === 'red' ? '255,75,75' : kind === 'blue' ? '75,155,255' : '255,214,64';
+      var gg = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 2.2);
+      gg.addColorStop(0, 'rgba(' + gc + ',.45)'); gg.addColorStop(1, 'rgba(' + gc + ',0)');
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x + r * 0.18, y + r * 0.82, r * 0.85, r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    var step = (((Math.round((spin || 0) / (Math.PI * 2) * 16)) % 16) + 16) % 16;
+    var s = ballSprite(kind || 'pollen', r, step);
+    ctx.drawImage(s.c, x - s.half, y - s.half, s.half * 2, s.half * 2);
   };
+  A.pollen = function (ctx, x, y, r, glow, spin) { A.ball(ctx, x, y, r, 'pollen', spin, glow); };
+  // NECTAR is a bigger red or blue ball (3.6 in. vs 2.8 in. for POLLEN).
+  A.nectar = function (ctx, x, y, r, color, spin) { A.ball(ctx, x, y, r, color === 'blue' ? 'blue' : 'red', spin, true); };
 
-  // Grey FTC field tiles with a perimeter.
+  // Simple FTC tiles (used by games that aren't on the BIOBUZZ field).
   A.field = function (ctx, x, y, w, h, tile) {
     ctx.fillStyle = '#2b303b'; ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 2;
@@ -216,6 +258,252 @@
     for (var j = y; j <= y + h; j += tile) { ctx.beginPath(); ctx.moveTo(x, j); ctx.lineTo(x + w, j); ctx.stroke(); }
   };
 
+  // ---- The BIOBUZZ field, game style ----
+  // Same layout as the real 2026-27 field (6x6 tiles, HIVE in the middle, 4 FLOWERS on the walls,
+  // red ALLIANCE AREA on the left and blue on the right, LOADING ZONES and GARDENS in opposite corners),
+  // drawn as a lit arena. (x, y) is the inside corner of the field, size its width; opt.wall, opt.side, opt.hive.
+  function tapeRect(ctx, x, y, w, h, color, lw) {
+    ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 10; ctx.strokeStyle = color; ctx.lineWidth = lw;
+    ctx.strokeRect(x, y, w, h); ctx.restore();
+  }
+  A.flower = function (ctx, x, y, r, t) {
+    t = t || 0;
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(3, 5, r * 1.15, 0, Math.PI * 2); ctx.fill();
+    for (var i = 0; i < 8; i++) {
+      ctx.save(); ctx.rotate(i * Math.PI / 4 + Math.sin(t * 1.5) * 0.05);
+      var pg = ctx.createLinearGradient(0, 0, 0, -r * 1.15);
+      pg.addColorStop(0, '#ff9ad5'); pg.addColorStop(1, '#ff4fa3');
+      ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(0, -r * 0.62, r * 0.32, r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = '#16181d'; ctx.beginPath(); ctx.arc(0, 0, r * 0.58, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#d7dbe2'; ctx.lineWidth = r * 0.12; ctx.beginPath(); ctx.arc(0, 0, r * 0.52, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    A.pollen(ctx, x, y, r * 0.34);
+  };
+  // Top-down HIVE structure (seen at a slight angle, so it has a front face) inside rect (x, y, w, h).
+  // Red HIVE on the left, blue on the right, each with two CELLs on a pivot.
+  // opt.fill: { red: 0..1, blue: 0..1 } shows how full each HIVE is; opt.tip: { red: 0..1, blue: 0..1 } flips it over.
+  A.hive = function (ctx, x, y, w, h, t, opt) {
+    t = t || 0; opt = opt || {};
+    var depth = Math.max(8, h * 0.13), top = h - depth;
+    ctx.save();
+    // Shadow on the floor
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; A.rr(ctx, x + 8, y + 12, w, h, 14); ctx.fill();
+    // Front face (the side you see because of the camera angle)
+    var ff = ctx.createLinearGradient(0, y + top, 0, y + h);
+    ff.addColorStop(0, '#2a2e37'); ff.addColorStop(1, '#14161b');
+    ctx.fillStyle = ff; A.rr(ctx, x, y + depth * 0.6, w, h - depth * 0.6, 14); ctx.fill();
+    ctx.fillStyle = 'rgba(255,200,60,.18)';
+    for (var v = x + 14; v < x + w - 10; v += 18) ctx.fillRect(v, y + top + depth * 0.35, 8, depth * 0.3);
+    // Top deck
+    var base = ctx.createLinearGradient(x, y, x + w * 0.3, y + top);
+    base.addColorStop(0, '#4a505e'); base.addColorStop(1, '#2b2f38');
+    ctx.fillStyle = base; A.rr(ctx, x, y, w, top, 14); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1.5; A.rr(ctx, x + 1, y + 1, w - 2, top - 2, 13); ctx.stroke();
+    // Honeycomb texture on the deck
+    ctx.save(); A.rr(ctx, x, y, w, top, 14); ctx.clip();
+    var hs = Math.max(7, w / 18);
+    ctx.strokeStyle = 'rgba(255,200,60,.13)'; ctx.lineWidth = 1.2;
+    for (var row = -1; row * hs * 1.73 < top + hs; row++) for (var col = 0; col * hs * 1.5 < w + hs; col++) {
+      var cx0 = x + col * hs * 1.5, cy0 = y + row * hs * 1.73 + (col % 2 ? hs * 0.87 : 0);
+      ctx.beginPath(); for (var k = 0; k < 6; k++) { var a = k * Math.PI / 3; ctx[k ? 'lineTo' : 'moveTo'](cx0 + Math.cos(a) * hs, cy0 + Math.sin(a) * hs); } ctx.closePath(); ctx.stroke();
+    }
+    ctx.restore();
+    var pivotY = y + top / 2;
+    // Uprights at each end holding the pivot axle
+    [x + 8, x + w - 16].forEach(function (px) {
+      var pg = ctx.createLinearGradient(px, 0, px + 8, 0); pg.addColorStop(0, '#e3e7ee'); pg.addColorStop(1, '#7d8696');
+      ctx.fillStyle = pg; ctx.fillRect(px, pivotY - top * 0.32, 8, top * 0.64);
+    });
+    function cell(cx, cy, cw, ch, up, color, glow, open) {
+      ctx.save();
+      ctx.shadowColor = glow; ctx.shadowBlur = 16;
+      ctx.beginPath();
+      if (up) { ctx.moveTo(cx - cw / 2, cy + ch / 2); ctx.lineTo(cx - cw / 2, cy - ch * 0.15); ctx.lineTo(cx, cy - ch / 2); ctx.lineTo(cx + cw / 2, cy - ch * 0.15); ctx.lineTo(cx + cw / 2, cy + ch / 2); }
+      else { ctx.moveTo(cx - cw / 2, cy - ch / 2); ctx.lineTo(cx - cw / 2, cy + ch * 0.15); ctx.lineTo(cx, cy + ch / 2); ctx.lineTo(cx + cw / 2, cy + ch * 0.15); ctx.lineTo(cx + cw / 2, cy - ch / 2); }
+      ctx.closePath();
+      var f = ctx.createLinearGradient(cx, cy - ch / 2, cx, cy + ch / 2);
+      f.addColorStop(0, open ? 'rgba(6,7,10,.95)' : 'rgba(255,255,255,.18)'); f.addColorStop(1, open ? 'rgba(34,37,45,.95)' : 'rgba(255,255,255,.05)');
+      ctx.fillStyle = f; ctx.fill();
+      ctx.lineWidth = 3.5; ctx.strokeStyle = color; ctx.stroke();
+      ctx.shadowBlur = 0;
+      // Inner wall: a smaller outline gives the opening depth
+      if (open) { ctx.save(); ctx.translate(cx, cy + ch * 0.06); ctx.scale(0.72, 0.62); ctx.translate(-cx, -cy); ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); }
+      else { ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(cx - cw / 2 + 4, cy - ch / 2 + 3, cw - 8, 2); }
+      ctx.restore();
+    }
+    var pulse = 0.55 + 0.45 * Math.sin(t * 2.4);
+    var halfW = w / 2, cw = halfW * 0.6, ch = top * 0.4;
+    var fill = opt.fill || {}, tip = opt.tip || {};
+    [['#ff4b4b', '255,75,75', x + halfW * 0.52, 'red', 0], ['#4b9bff', '75,155,255', x + w - halfW * 0.52, 'blue', 1]].forEach(function (hv) {
+      var name = hv[3], tp = tip[name] || 0, fl = fill[name] || 0;
+      ctx.save();
+      // Tipping flips the HIVE around its pivot (squash through zero, then mirrored)
+      ctx.translate(hv[2], pivotY); ctx.scale(1 + 0.08 * Math.sin(Math.PI * tp), Math.cos(Math.PI * tp)); ctx.translate(-hv[2], -pivotY);
+      var glow = 'rgba(' + hv[1] + ',' + (pulse * (0.6 + fl * 0.4)) + ')';
+      var openUp = hv[4] === 0;
+      cell(hv[2], y + top * 0.26, cw, ch, true, hv[0], glow, openUp);
+      cell(hv[2], y + top * 0.74, cw, ch, false, hv[0], glow, !openUp);
+      // NECTAR and any POLLEN scored into the open CELL
+      var oy = openUp ? y + top * 0.28 : y + top * 0.72, br = Math.min(cw, ch) * 0.16;
+      [-1, 0, 1].forEach(function (k) { A.nectar(ctx, hv[2] + k * br * 2.1, oy, br, name); });
+      var n = Math.round(fl * 6);
+      for (var i = 0; i < n; i++) A.pollen(ctx, hv[2] - br * 2.6 + (i % 3) * br * 2.6, oy + (openUp ? -1 : 1) * (br * 1.9 + Math.floor(i / 3) * br * 1.5), br * 0.8);
+      ctx.restore();
+      // Fill pips under the HIVE
+      if (opt.fill) {
+        for (var p = 0; p < 6; p++) {
+          var on = p < Math.round(fl * 6);
+          ctx.fillStyle = on ? hv[0] : 'rgba(255,255,255,.12)';
+          ctx.beginPath(); ctx.arc(hv[2] - 25 + p * 10, y + h - depth * 0.45, 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    });
+    // Pivot axle on top, a lit cylinder
+    var ag = ctx.createLinearGradient(0, pivotY - 5, 0, pivotY + 5); ag.addColorStop(0, '#f4f6f9'); ag.addColorStop(0.5, '#a7afbc'); ag.addColorStop(1, '#5f6773');
+    ctx.fillStyle = ag; A.rr(ctx, x + 6, pivotY - 5, w - 12, 10, 5); ctx.fill();
+    ctx.restore();
+  };
+
+  // Another team's robot, top-down. o: { kind: normal|fast|slow|swerve, color: red|blue, num, face (radians, front is -y) }
+  A.teamBot = function (ctx, x, y, o, t, size) {
+    var wide = o.kind === 'slow', s = size || (wide ? 96 : 72), w = wide ? s * 1.18 : s * 0.92, h = s;
+    var col = o.color === 'red' ? ['#ff6b6b', '#c81e2e'] : ['#5aa6ff', '#1b5fe0'];
+    ctx.save(); ctx.translate(x, y);
+    if (o.kind === 'fast') {
+      for (var i = 0; i < 5; i++) {
+        var lx = -w * 0.35 + i * w * 0.175, len = 40 + 30 * Math.abs(Math.sin(t * 20 + i));
+        var lg = ctx.createLinearGradient(0, -h / 2, 0, -h / 2 - len); lg.addColorStop(0, 'rgba(255,176,32,.8)'); lg.addColorStop(1, 'rgba(255,90,31,0)');
+        ctx.fillStyle = lg; ctx.fillRect(lx - 3, -h / 2 - len, 6, len);
+      }
+    }
+    ctx.rotate(o.face || 0);
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; A.rr(ctx, -w / 2 + 5, -h / 2 + 8, w, h, 10); ctx.fill();
+    if (wide) {
+      [-w / 2 - 8, w / 2 - 6].forEach(function (tx) {
+        ctx.fillStyle = '#111317'; A.rr(ctx, tx, -h / 2 + 2, 14, h - 4, 4); ctx.fill();
+        ctx.strokeStyle = '#3a3e47'; ctx.lineWidth = 2;
+        for (var ty = -h / 2 + 6 + (t * 160) % 10; ty < h / 2 - 4; ty += 10) { ctx.beginPath(); ctx.moveTo(tx + 2, ty); ctx.lineTo(tx + 12, ty); ctx.stroke(); }
+      });
+    } else {
+      ctx.fillStyle = '#111317';
+      [[-w / 2 - 6, -h * 0.42], [w / 2 - 4, -h * 0.42], [-w / 2 - 6, h * 0.12], [w / 2 - 4, h * 0.12]].forEach(function (p) { A.rr(ctx, p[0], p[1], 10, h * 0.3, 3); ctx.fill(); });
+    }
+    var cg = ctx.createLinearGradient(-w / 2, 0, w / 2, 0); cg.addColorStop(0, col[1]); cg.addColorStop(0.18, col[0]); cg.addColorStop(0.2, '#262a33'); cg.addColorStop(0.8, '#262a33'); cg.addColorStop(0.82, col[0]); cg.addColorStop(1, col[1]);
+    ctx.fillStyle = cg; A.rr(ctx, -w / 2, -h / 2, w, h, 9); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1.5; A.rr(ctx, -w / 2 + 1, -h / 2 + 1, w - 2, h - 2, 8); ctx.stroke();
+    ctx.fillStyle = '#c9ced8'; A.rr(ctx, -w * 0.42, -h / 2 - 5, w * 0.84, 9, 3); ctx.fill();
+    ctx.fillStyle = '#15171c'; A.rr(ctx, -w * 0.28, -h * 0.25, w * 0.56, h * 0.42, 5); ctx.fill();
+    if (o.loaded) for (var b = 0; b < o.loaded; b++) A.pollen(ctx, -w * 0.16 + b * w * 0.16, -h * 0.05, h * 0.08);
+    if (wide) {
+      ctx.save(); A.rr(ctx, -w / 2 + 4, -h / 2 + 4, w - 8, 14, 4); ctx.clip();
+      for (var sx = -w; sx < w; sx += 16) { ctx.fillStyle = '#ffcc00'; ctx.beginPath(); ctx.moveTo(sx, -h / 2 + 4); ctx.lineTo(sx + 8, -h / 2 + 4); ctx.lineTo(sx + 2, -h / 2 + 18); ctx.lineTo(sx - 6, -h / 2 + 18); ctx.fill(); }
+      ctx.restore();
+    }
+    if (o.kind === 'swerve') {
+      ctx.fillStyle = Math.sin(t * 14) > 0 ? '#ffb020' : '#5a4210';
+      [[-w / 2 + 3, -h / 2 + 3], [w / 2 - 11, -h / 2 + 3], [-w / 2 + 3, h / 2 - 11], [w / 2 - 11, h / 2 - 11]].forEach(function (p) { ctx.fillRect(p[0], p[1], 8, 8); });
+    }
+    ctx.rotate(-(o.face || 0));
+    var nw = Math.max(30, s * 0.66), nh = Math.max(14, s * 0.27);
+    ctx.fillStyle = '#f3f5f9'; A.rr(ctx, -nw / 2, h * 0.12 - nh / 2 + 2, nw, nh, 4); ctx.fill();
+    ctx.fillStyle = col[1]; ctx.font = '700 ' + Math.round(nh * 0.68) + 'px "Space Grotesk", Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(o.num, 0, h * 0.12 + 2.5);
+    ctx.restore();
+  };
+  A.bioField = function (ctx, x, y, size, opt) {
+    opt = opt || {};
+    var u = size / 6, wall = opt.wall || 12, side = opt.side || 0;
+    // Arena floor behind everything
+    var bg = ctx.createRadialGradient(x + size / 2, y + size / 2, size * 0.2, x + size / 2, y + size / 2, size);
+    bg.addColorStop(0, '#141a26'); bg.addColorStop(1, '#070910');
+    ctx.fillStyle = bg; ctx.fillRect(x - wall - side, y - wall, size + 2 * (wall + side), size + 2 * wall);
+    // ALLIANCE AREAs outside the walls
+    if (side) {
+      [['255,75,75', x - wall - side, 'RED'], ['75,155,255', x + size + wall, 'BLUE']].forEach(function (a) {
+        var ag = ctx.createLinearGradient(a[1], 0, a[1] + side, 0);
+        var left = a[2] === 'RED';
+        ag.addColorStop(left ? 0 : 1, 'rgba(' + a[0] + ',.05)'); ag.addColorStop(left ? 1 : 0, 'rgba(' + a[0] + ',.32)');
+        ctx.fillStyle = ag; ctx.fillRect(a[1], y + u * 0.9, side, u * 4.2);
+        ctx.fillStyle = 'rgb(' + a[0] + ')'; ctx.fillRect(left ? a[1] + side - 4 : a[1], y + u * 0.9, 4, u * 4.2);
+        ctx.save(); ctx.translate(a[1] + side / 2, y + size / 2); ctx.rotate(left ? -Math.PI / 2 : Math.PI / 2);
+        ctx.fillStyle = 'rgba(' + a[0] + ',.9)'; ctx.font = '700 ' + Math.round(side * 0.26) + 'px "Space Grotesk", Inter, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(a[2] + ' ALLIANCE', 0, 0);
+        ctx.restore();
+      });
+    }
+    // Perimeter wall: aluminum rail with a lit top edge
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; A.rr(ctx, x - wall + 4, y - wall + 6, size + wall * 2, size + wall * 2, 10); ctx.fill();
+    var wg = ctx.createLinearGradient(x - wall, y - wall, x + size + wall, y + size + wall);
+    wg.addColorStop(0, '#e3e7ee'); wg.addColorStop(0.5, '#8d96a5'); wg.addColorStop(1, '#c9cfd9');
+    ctx.fillStyle = wg; A.rr(ctx, x - wall, y - wall, size + wall * 2, size + wall * 2, 10); ctx.fill();
+    // Foam tiles: each with its own soft shading and a bevelled edge
+    for (var i = 0; i < 6; i++) for (var j = 0; j < 6; j++) {
+      var tx = x + i * u, ty = y + j * u;
+      var tg = ctx.createLinearGradient(tx, ty, tx + u, ty + u);
+      var shade = ((i + j) % 2) ? 0 : 6;
+      tg.addColorStop(0, 'rgb(' + (74 + shade) + ',' + (80 + shade) + ',' + (94 + shade) + ')');
+      tg.addColorStop(1, 'rgb(' + (58 + shade) + ',' + (63 + shade) + ',' + (76 + shade) + ')');
+      ctx.fillStyle = tg; ctx.fillRect(tx, ty, u, u);
+      ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(tx, ty, u, 2); ctx.fillRect(tx, ty, 2, u);
+      ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(tx, ty + u - 2, u, 2); ctx.fillRect(tx + u - 2, ty, 2, u);
+      ctx.fillStyle = 'rgba(255,255,255,.025)';
+      for (var s = 0; s < 40; s++) { var sx = tx + ((i * 97 + j * 61 + s * 37) % 100) / 100 * u, sy = ty + ((i * 13 + j * 71 + s * 53) % 100) / 100 * u; ctx.fillRect(sx, sy, 2, 2); }
+    }
+    // Spotlight and vignette over the floor
+    var light = ctx.createRadialGradient(x + size * 0.45, y + size * 0.35, size * 0.05, x + size / 2, y + size / 2, size * 0.8);
+    light.addColorStop(0, 'rgba(255,240,210,.10)'); light.addColorStop(0.6, 'rgba(0,0,0,0)'); light.addColorStop(1, 'rgba(0,0,0,.35)');
+    ctx.fillStyle = light; ctx.fillRect(x, y, size, size);
+    // LOADING ZONES (red top-left wall, blue bottom-right wall) and GARDENS (red bottom-left, blue top-right)
+    var lz = u * 0.46, tape = Math.max(3, u * 0.05);
+    ctx.fillStyle = 'rgba(255,75,75,.12)'; ctx.fillRect(x, y + u, lz, u);
+    tapeRect(ctx, x + tape / 2, y + u + tape / 2, lz - tape, u - tape, '#ff4b4b', tape);
+    ctx.fillStyle = 'rgba(75,155,255,.12)'; ctx.fillRect(x + size - lz, y + 4 * u, lz, u);
+    tapeRect(ctx, x + size - lz + tape / 2, y + 4 * u + tape / 2, lz - tape, u - tape, '#4b9bff', tape);
+    ctx.save(); ctx.shadowBlur = 10;
+    ctx.shadowColor = ctx.fillStyle = '#ff4b4b'; ctx.fillRect(x + 4, y + size - tape * 1.6, u - 8, tape * 1.2);
+    ctx.shadowColor = ctx.fillStyle = '#4b9bff'; ctx.fillRect(x + size - u + 4, y + tape * 0.4, u - 8, tape * 1.2);
+    ctx.restore();
+    // HIVE in the middle
+    var hv = opt.hive || { x: x + 2 * u, y: y + 2.2 * u, w: 2 * u, h: 1.6 * u };
+    if (opt.hive !== false) A.hive(ctx, hv.x, hv.y, hv.w, hv.h, opt.time || 0);
+    // FLOWERS on the walls: top at 2 tiles, right at 2, bottom at 4, left at 4
+    if (opt.flowers !== false) {
+      var fr = u * 0.2;
+      [[x + 2 * u, y - wall * 0.2], [x + size + wall * 0.2, y + 2 * u], [x + 4 * u, y + size + wall * 0.2], [x - wall * 0.2, y + 4 * u]].forEach(function (p) { A.flower(ctx, p[0], p[1], fr, opt.time || 0); });
+    }
+    return { u: u, flowers: [[x + 2 * u, y], [x + size, y + 2 * u], [x + 4 * u, y + size], [x, y + 4 * u]] };
+  };
+
+  // ---- Juice: particle bursts and floating score pop-ups, animated on their own clock ----
+  A.fx = function () {
+    var parts = [], pops = [], last = performance.now();
+    return {
+      burst: function (x, y, color, n, speed) {
+        for (var i = 0; i < (n || 14); i++) { var a = Math.random() * Math.PI * 2, v = (speed || 140) * (0.4 + Math.random() * 0.8); parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.35, age: 0, color: color, r: 2 + Math.random() * 3 }); }
+      },
+      pop: function (x, y, text, color) { pops.push({ x: x, y: y, text: text, color: color || '#fff', age: 0 }); },
+      clear: function () { parts.length = 0; pops.length = 0; },
+      draw: function (ctx) {
+        var now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+        for (var i = parts.length - 1; i >= 0; i--) {
+          var p = parts[i]; p.age += dt; if (p.age > p.life) { parts.splice(i, 1); continue; }
+          p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.92; p.vy *= 0.92;
+          ctx.globalAlpha = 1 - p.age / p.life; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        for (var j = pops.length - 1; j >= 0; j--) {
+          var q = pops[j]; q.age += dt; if (q.age > 0.9) { pops.splice(j, 1); continue; }
+          ctx.globalAlpha = 1 - q.age / 0.9; ctx.font = '700 ' + Math.round(20 + 8 * Math.min(1, q.age * 6)) + 'px "Space Grotesk", Inter, sans-serif';
+          ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(q.text, q.x, q.y - q.age * 46);
+          ctx.fillStyle = q.color; ctx.fillText(q.text, q.x, q.y - q.age * 46);
+        }
+        ctx.globalAlpha = 1;
+      }
+    };
+  };
   // Robot parts, drawn as simple icons (used by Parts Sort and Pit Memory). kind: hardware, electronics or printed.
   A.PARTS = {
     gear: { name: 'Gear', kind: 'hardware' }, screw: { name: 'Screw', kind: 'hardware' }, wheel: { name: 'Mecanum wheel', kind: 'hardware' },

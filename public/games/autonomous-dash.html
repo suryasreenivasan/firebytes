@@ -26,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css?v=24">
-<link rel="stylesheet" href="/games/arcade.css?v=1">
+<link rel="stylesheet" href="/games/arcade.css?v=2">
 </head>
 <body>
 <header class="nav" id="nav">
@@ -60,7 +60,8 @@
     </div>
     <div class="game-stage" id="stage"><div class="game-overlay" id="overlay"></div></div>
     <div class="game-pad"><button type="button" data-pad="left" aria-label="Left">←</button><button type="button" data-pad="right" aria-label="Right">→</button></div>
-    <p class="game-help"><b>Controls:</b> left and right arrows, or swipe or tap on a phone. Pollen is 1 point, nectar is 5, and every 10 meters is 1. It speeds up until 1000 meters, where it hits max difficulty.</p>
+    <p class="game-help"><b>Controls:</b> left and right arrows, or swipe or tap on a phone. Pollen is worth 1 point times your combo, nectar is 5 plus a shield, a ramp jump is 3, a close call is 2, and every 10 meters is 1.</p>
+    <div class="game-about"><h2>About the game</h2><p>The Phoenix is running its autonomous and it can only go forward. Slide between three lanes to get past everything else on the field: defenders, barriers, speeding robots that come at you after a red warning, slow heavy robots you have to get around, and robots that swerve from lane to lane. Hive walls block every lane, so the only way over is to hit the ramp and catch some air. Nectar gives you a shield that saves you from one crash, and grabbing pollen in a row builds a combo. It keeps getting faster until 1000 meters, where it hits max difficulty.</p></div>
   </div>
 </section>
 <footer>
@@ -73,7 +74,7 @@
   </div>
 </footer>
 <script src="/site.js?v=7" defer></script>
-<script src="/games/arcade.js?v=1"></script>
-<script src="/games/autonomous-dash.js?v=1"></script>
+<script src="/games/arcade.js?v=2"></script>
+<script src="/games/autonomous-dash.js?v=2"></script>
 </body>
 </html>
