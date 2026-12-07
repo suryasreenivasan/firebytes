@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07080c">
 <title>Pit Memory — Firebytes Arcade</title>
-<meta name="description" content="Someone dumped the parts bin. Flip cards and match every pair of robot parts in as few moves as you can.">
+<meta name="description" content="One quick peek, then find every pair. Three rounds, bigger every time.">
 <meta property="og:title" content="Pit Memory — Firebytes Arcade">
-<meta property="og:description" content="Someone dumped the parts bin. Flip cards and match every pair of robot parts in as few moves as you can.">
+<meta property="og:description" content="One quick peek, then find every pair. Three rounds, bigger every time.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Firebytes FTC 32734">
 <meta property="og:image" content="https://firebytes32734.com/og-image.jpg">
@@ -16,7 +16,7 @@
 <meta property="og:image:alt" content="Firebytes, FIRST Tech Challenge Team 32734, with a CAD render of our robot">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Pit Memory — Firebytes Arcade">
-<meta name="twitter:description" content="Someone dumped the parts bin. Flip cards and match every pair of robot parts in as few moves as you can.">
+<meta name="twitter:description" content="One quick peek, then find every pair. Three rounds, bigger every time.">
 <meta name="twitter:image" content="https://firebytes32734.com/og-image.jpg">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
@@ -26,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css?v=24">
-<link rel="stylesheet" href="/games/arcade.css?v=2">
+<link rel="stylesheet" href="/games/arcade.css?v=3">
 </head>
 <body>
 <header class="nav" id="nav">
@@ -56,12 +56,12 @@
   <div class="wrap">
     <div class="game-top">
       <div><a class="game-back" href="/games">&larr; All games</a><h1>Pit Memory</h1></div>
-      <div class="game-scores"><span><small>Moves</small><b id="score">0</b></span><span><small>Best</small><b id="best">–</b></span></div>
+      <div class="game-scores"><span><small>Points</small><b id="score">0</b></span><span><small>Best</small><b id="best">–</b></span></div>
     </div>
     <div class="game-stage" id="stage"><div class="game-overlay" id="overlay"></div></div>
     
-    <p class="game-help"><b>How to play:</b> click or tap two cards. Matching parts stay face up. Fewer moves is better.</p>
-    <div class="game-about"><h2>About the game</h2><p>Someone knocked over the parts bin and now every part is face down. Flip two cards at a time and match pairs of robot parts until the whole board is cleared. Your score is how many moves it took, so try to remember where everything was. It's good practice for finding that one hex key in the pit.</p></div>
+    <p class="game-help"><b>How to play:</b> click or tap two cards. Matches stay up. You get a peek at the start of every round.</p>
+    <div class="game-about"><h2>Somebody dumped the parts bin. Again.</h2><p>You get one quick look before every card flips face down. Find the pairs across three rounds, each one bigger than the last. Chain matches for a combo and finish fast for a time bonus.</p></div>
   </div>
 </section>
 <footer>
@@ -74,7 +74,7 @@
   </div>
 </footer>
 <script src="/site.js?v=7" defer></script>
-<script src="/games/arcade.js?v=2"></script>
-<script src="/games/pit-memory.js?v=2"></script>
+<script src="/games/arcade.js?v=3"></script>
+<script src="/games/pit-memory.js?v=3"></script>
 </body>
 </html>

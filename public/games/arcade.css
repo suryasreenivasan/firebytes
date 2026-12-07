@@ -66,3 +66,41 @@
 .game-about{max-width:900px;margin:22px auto 0;padding:20px 22px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02)}
 .game-about h2{font-size:1.1rem;margin:0 0 8px}
 .game-about p{margin:0;color:var(--muted);line-height:1.65}
+.tycoon{position:relative}
+.tycoon-season{grid-column:1/-1}
+.tycoon-stages{display:flex;justify-content:space-between;font-size:.78rem;color:var(--muted);margin-bottom:6px}
+.tycoon-stages span.on{color:var(--ember);font-weight:600}
+.tycoon-bar{height:8px;border-radius:6px;background:#1c2230;overflow:hidden}
+.tycoon-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb020,#ff5a1f);transition:width .25s}
+.tycoon-rate.boosted{color:#ffe066;font-weight:600}
+.tycoon-bay{margin:18px auto 0;max-width:420px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0a0d14}
+.tycoon-bay canvas{display:block;width:100%;height:auto}
+.tycoon-bay-label{font-size:.8rem;color:var(--muted);padding:8px 12px;text-align:left;border-top:1px solid var(--line)}
+.tycoon-item.next{border-color:rgba(255,176,32,.55)}
+.tycoon-float{position:absolute;pointer-events:none;font-weight:700;color:#ffe066;text-shadow:0 2px 6px rgba(0,0,0,.7);animation:tyfloat .9s ease-out forwards;transform:translate(-50%,-50%);z-index:5}
+.tycoon-float.big{font-size:1.4rem}
+@keyframes tyfloat{to{opacity:0;transform:translate(-50%,-160%)}}
+.tycoon-event{position:absolute;z-index:6;background:linear-gradient(140deg,#fff1b0,#f0b429);color:#2a1a00;border-radius:14px;padding:12px 14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.5),0 0 0 3px rgba(255,214,64,.35);display:flex;flex-direction:column;gap:8px;max-width:240px;animation:tyev .9s ease-in-out infinite alternate;overflow:hidden}
+.tycoon-event b{font-size:.95rem}
+.tycoon-event button{border:0;border-radius:10px;padding:8px 12px;background:#1a0b02;color:#ffd27a;font-weight:700;cursor:pointer;font:inherit}
+.tycoon-event i{position:absolute;left:0;bottom:0;height:4px;background:#ff5a1f;width:100%}
+@keyframes tyev{from{transform:translateY(0) rotate(-1deg)}to{transform:translateY(-6px) rotate(1deg)}}
+.tycoon-toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(7,8,12,.92);border:1px solid rgba(255,176,32,.5);color:var(--text);padding:10px 16px;border-radius:12px;font-weight:600;z-index:7}
+.tycoon-toast.show{animation:tytoast .3s ease-out}
+@keyframes tytoast{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
+.tycoon-event[hidden],.tycoon-toast[hidden]{display:none}
+.memory-hud{display:flex;justify-content:space-between;gap:12px;padding:14px 20px 0;color:var(--muted);font-weight:600;font-size:.92rem;max-width:860px;margin:0 auto}
+.memory-hud #mm-combo{color:#ffe066}
+.memory-board{transition:max-width .3s}
+.memory-back{background:radial-gradient(circle at 30% 25%,rgba(255,176,32,.25),transparent 55%),repeating-linear-gradient(60deg,rgba(255,255,255,.03) 0 6px,transparent 6px 12px),linear-gradient(140deg,#3a1a08,#120d0a)!important;box-shadow:inset 0 0 0 2px rgba(255,90,31,.35)}
+.memory-card:hover .memory-back{box-shadow:inset 0 0 0 2px rgba(255,176,32,.8),0 8px 20px rgba(0,0,0,.4)}
+.memory-card.deal{animation:mmdeal .35s ease-out both}
+@keyframes mmdeal{from{opacity:0;transform:translateY(-14px) scale(.9)}to{opacity:1;transform:none}}
+.memory-card.match{animation:mmmatch .5s ease-out}
+@keyframes mmmatch{40%{transform:scale(1.1)}to{transform:scale(1)}}
+.memory-card.done .memory-front{border-color:rgba(255,176,32,.8)!important;box-shadow:0 0 18px rgba(255,176,32,.35),0 0 0 2px rgba(255,176,32,.3) inset!important}
+.memory-card.miss .memory-front{border-color:rgba(255,75,75,.8)}
+.memory-card.miss{animation:mmshake .4s}
+@keyframes mmshake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.memory-pop{position:absolute;pointer-events:none;transform:translate(-50%,-50%);font-weight:800;color:#ffe066;text-shadow:0 2px 6px rgba(0,0,0,.8);animation:tyfloat .9s ease-out forwards;z-index:5;white-space:nowrap}
+.memory-pop.hot{color:#ff7a3d;font-size:1.2rem}

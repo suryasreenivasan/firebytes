@@ -118,9 +118,12 @@
   // The Phoenix (our 2026-27 robot) seen from above, front facing up: silver goBILDA channel frame,
   // black gecko-wheel intake at the front, white 3D-printed transfer, black shooter box at the back,
   // yellow motor on the left and the Control Hub on the right.
-  A.phoenix = function (ctx, x, y, s, angle, spin) {
-    var h = s / 2, t = spin || 0;
+  // parts (optional, 0-6) draws the robot partly built, in build order: drivetrain, intake, transfer,
+  // shooter, electronics/code, vision camera. Leave it out for the finished robot.
+  A.phoenix = function (ctx, x, y, s, angle, spin, parts) {
+    var h = s / 2, t = spin || 0, P = parts == null ? 5 : parts;
     ctx.save(); ctx.translate(x, y); ctx.rotate(angle || 0);
+    if (P < 1) { ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 2; A.rr(ctx, -h, -h * 0.82, s, s * 0.91, 6); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); return; }
     ctx.fillStyle = 'rgba(0,0,0,.35)'; A.rr(ctx, -h + 4, -h + 6, s, s, 8); ctx.fill();
     // Mecanum wheels peeking out at the corners
     ctx.fillStyle = '#121418';
@@ -131,13 +134,18 @@
     });
     // Black base plate
     ctx.fillStyle = '#1c1e23'; A.rr(ctx, -h, -h * 0.82, s, s * 0.91, 6); ctx.fill();
+    if (P >= 3) {
     // White 3D-printed transfer down the middle
     ctx.fillStyle = '#e9e5dc'; A.rr(ctx, -h * 0.42, -h * 0.5, s * 0.42, s * 0.62, 5); ctx.fill();
     ctx.fillStyle = '#cfcac0'; ctx.fillRect(-h * 0.08, -h * 0.45, s * 0.08, s * 0.52);
+    }
+    if (P >= 4) {
     // Shooter box at the back with a ball of pollen loaded
     ctx.fillStyle = '#0d0e11'; A.rr(ctx, -h * 0.5, h * 0.18, s * 0.5, s * 0.36, 5); ctx.fill();
     ctx.fillStyle = '#26282e'; ctx.beginPath(); ctx.arc(0, h * 0.53, s * 0.13, 0, Math.PI * 2); ctx.fill();
     A.pollen(ctx, 0, h * 0.53, s * 0.09);
+    }
+    if (P >= 5) {
     // Yellow goBILDA motor on the left, Control Hub with its green light on the right
     ctx.fillStyle = '#f2c21b'; A.rr(ctx, -h * 0.9, -h * 0.25, s * 0.14, s * 0.3, 3); ctx.fill();
     ctx.fillStyle = '#2b2b2b'; ctx.fillRect(-h * 0.9, h * 0.25, s * 0.14, s * 0.06);
@@ -145,6 +153,7 @@
     ctx.fillStyle = '#3ddc6b'; ctx.beginPath(); ctx.arc(h * 0.75, -h * 0.25, 2.5, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#e04848'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(h * 0.55, 0); ctx.quadraticCurveTo(h * 0.35, h * 0.1, h * 0.45, h * 0.35); ctx.stroke();
     ctx.strokeStyle = '#3b82f6'; ctx.beginPath(); ctx.moveTo(h * 0.6, h * 0.1); ctx.quadraticCurveTo(h * 0.42, h * 0.3, h * 0.55, h * 0.5); ctx.stroke();
+    }
     // Silver channel frame with holes
     function channel(x0, y0, w, hh) {
       var g = ctx.createLinearGradient(x0, y0, x0 + (w > hh ? 0 : w), y0 + (w > hh ? hh : 0));
@@ -158,12 +167,20 @@
     channel(-h, -h * 0.82, cw, s * 0.91); channel(h - cw, -h * 0.82, cw, s * 0.91);
     channel(-h, h * 0.92 - cw, s, cw);
     channel(-h - 4, -h * 0.5, s + 8, cw * 0.9);
+    if (P >= 2) {
     // Intake across the front: black roller with spinning gecko-wheel teeth
     ctx.fillStyle = '#0d0e11'; A.rr(ctx, -h - 2, -h * 1.02, s + 4, s * 0.16, 4); ctx.fill();
     ctx.fillStyle = '#2c2f36';
     for (var k = 0; k < 7; k++) {
       var cx = -h + s * 0.08 + k * s * 0.14, cy = -h * 0.94, off = ((t * 3 + k) % 2) * 1.5;
       ctx.beginPath(); ctx.moveTo(cx - 5, cy - 4 + off); ctx.lineTo(cx, cy - 8 + off); ctx.lineTo(cx + 5, cy - 4 + off); ctx.lineTo(cx + 5, cy + 4); ctx.lineTo(cx - 5, cy + 4); ctx.closePath(); ctx.fill();
+    }
+    }
+    if (P >= 6) { // Vision: webcam on a printed mount looking forward, with a little AprilTag glow
+      ctx.fillStyle = '#e9e5dc'; A.rr(ctx, -s * 0.08, -h * 0.72, s * 0.16, s * 0.1, 2); ctx.fill();
+      ctx.fillStyle = '#121418'; A.rr(ctx, -s * 0.1, -h * 0.8, s * 0.2, s * 0.08, 3); ctx.fill();
+      ctx.fillStyle = '#3b82f6'; ctx.beginPath(); ctx.arc(0, -h * 0.76, s * 0.025, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(155,231,255,' + (0.25 + 0.2 * Math.sin(t * 3)) + ')'; ctx.beginPath(); ctx.moveTo(-s * 0.04, -h * 0.8); ctx.lineTo(s * 0.04, -h * 0.8); ctx.lineTo(s * 0.16, -h * 1.25); ctx.lineTo(-s * 0.16, -h * 1.25); ctx.closePath(); ctx.fill();
     }
     ctx.restore();
   };
