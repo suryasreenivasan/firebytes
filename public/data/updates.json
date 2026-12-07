@@ -26,5 +26,12 @@
   "title": "Every game on the Games page just got a big upgrade",
   "text": "Thruster Flight now takes place in a packed competition arena. You fly The Phoenix through moving towers and grab pollen and shields on the way. Parts Sort has a real conveyor and crates, golden parts worth extra, and rush hour waves.\n\nIn Build Season Tycoon you now watch The Phoenix get built piece by piece as you buy parts, and lucky breaks like sponsor matching pop up during the season. Pit Memory is now three rounds with a quick peek at the start, combos and time bonuses. Go see if you can beat everyone's high scores.",
   "link": "https://firebytes32734.com/games"
+ },
+ {
+  "id": "2026-12-06-small-fixes",
+  "date": "2026-12-06",
+  "title": "A couple of small fixes",
+  "text": "The Games link in the menu is now smaller and sits at the end, next to Donate, so the rest of the site stays front and center.\n\nIn Build Season Tycoon, upgrades you've already bought now turn green and say Owned, so you can tell what you've got at a glance.",
+  "link": "https://firebytes32734.com/games/build-season"
  }
 ]
