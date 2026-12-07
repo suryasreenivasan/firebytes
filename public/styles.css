@@ -542,3 +542,7 @@ b.to-profile:hover{text-decoration:underline}
 .like-btn.big svg{width:22px;height:22px}
 @keyframes likepop{40%{transform:scale(1.35)}}
 .post-like{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:34px;padding-top:22px;border-top:1px solid var(--line)}
+/* Games is a small, quiet link at the end of the nav */
+.nav-links a.nav-minor{font-size:.74rem;opacity:.6}
+.nav-links a.nav-minor:hover,.nav-links a.nav-minor.active{opacity:1}
+@media (max-width:1180px){.nav-links a.nav-minor{font-size:.9rem}}
