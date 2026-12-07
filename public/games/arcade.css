@@ -104,3 +104,6 @@
 @keyframes mmshake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 .memory-pop{position:absolute;pointer-events:none;transform:translate(-50%,-50%);font-weight:800;color:#ffe066;text-shadow:0 2px 6px rgba(0,0,0,.8);animation:tyfloat .9s ease-out forwards;z-index:5;white-space:nowrap}
 .memory-pop.hot{color:#ff7a3d;font-size:1.2rem}
+.tycoon-item[hidden]{display:none}
+.tycoon-item.owned{opacity:1;border-color:rgba(61,220,107,.5);background:rgba(61,220,107,.08);cursor:default}
+.tycoon-item.owned em{color:#3ddc6b}

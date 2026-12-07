@@ -85,7 +85,11 @@
     $('ty-per').textContent = '+' + money(s.per * boost());
     scoreEl.textContent = fmtT(s.time);
     SOURCES.forEach(function (x) { setRow('s' + x.id, x.name + (s.owned[x.id] ? ' ×' + s.owned[x.id] : ''), x.note + ' · +' + money(x.rate) + '/s', money(cost(x)), s.money >= cost(x)); });
-    CLICKS.forEach(function (x, i) { setRow('c' + i, x.name, 'Fundraise gives +' + money(x.per) + ' more', money(x.cost), s.money >= x.cost, s.clicks[i]); });
+    CLICKS.forEach(function (x, i) {
+      var owned = !!s.clicks[i];
+      setRow('c' + i, x.name, owned ? 'Owned · Fundraise gives +' + money(x.per) + ' more' : 'Fundraise gives +' + money(x.per) + ' more', owned ? '✓ Owned' : money(x.cost), !owned && s.money >= x.cost);
+      rows['c' + i].classList.toggle('owned', owned);
+    });
     ROBOT.forEach(function (x, i) {
       var done = i < s.built, next = i === s.built;
       setRow('r' + i, x.name, done ? 'Installed' : next ? 'Next part' : 'Locked', done ? '✓' : money(x.cost), next && s.money >= x.cost);
