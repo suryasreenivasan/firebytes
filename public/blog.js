@@ -60,6 +60,39 @@
     return b;
   }
 
+  // Anonymous likes: this browser gets a random id (never linked to a name), and remembers which posts it liked.
+  function clientId() {
+    try {
+      var id = localStorage.getItem('fb-like-id');
+      if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/[^A-Za-z0-9-]/g, ''); localStorage.setItem('fb-like-id', id); }
+      return id;
+    } catch (e) { return ''; }
+  }
+  function likedSet() { try { return JSON.parse(localStorage.getItem('fb-liked') || '{}'); } catch (e) { return {}; } }
+  function saveLiked(m) { try { localStorage.setItem('fb-liked', JSON.stringify(m)); } catch (e) {} }
+  var HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.4 7.6 3.6 4 7.1 4c2 0 3.6 1.1 4.9 2.8C13.3 5.1 14.9 4 16.9 4c3.5 0 5.7 3.6 4.4 7.1-1.8 4.8-9.3 9.4-9.3 9.4z"/></svg>';
+  function likeButton(p, big) {
+    if (!p.id || !API) return null;
+    var liked = !!likedSet()[p.id];
+    var b = el('button', 'like-btn' + (big ? ' big' : '') + (liked ? ' liked' : '')); b.type = 'button';
+    b.innerHTML = HEART; var n = el('span', null, String(p.likes || 0)); b.appendChild(n);
+    function label() { b.setAttribute('aria-pressed', liked ? 'true' : 'false'); b.setAttribute('aria-label', (liked ? 'Unlike' : 'Like') + ' this post, ' + (p.likes || 0) + ' likes'); }
+    label();
+    b.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var want = !liked, id = clientId(); if (!id || b.disabled) return;
+      liked = want; p.likes = Math.max(0, (p.likes || 0) + (want ? 1 : -1));
+      b.classList.toggle('liked', liked); b.classList.toggle('pop', liked); n.textContent = p.likes; label();
+      b.disabled = true;
+      fetch(API + '/api/posts/' + encodeURIComponent(p.id) + '/like', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client: id, like: want }) })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error); return j; }); })
+        .then(function (j) { p.likes = j.likes; n.textContent = j.likes; var m = likedSet(); if (j.liked) m[p.id] = 1; else delete m[p.id]; saveLiked(m); label(); })
+        .catch(function () { liked = !want; p.likes = Math.max(0, (p.likes || 0) + (want ? -1 : 1)); b.classList.toggle('liked', liked); n.textContent = p.likes; label(); })
+        .then(function () { b.disabled = false; });
+    });
+    return b;
+  }
+
   function showList(posts) {
     document.title = 'Blog — Firebytes FTC 32734';
     postEl.hidden = true; listEl.hidden = false; listEl.innerHTML = '';
@@ -71,7 +104,9 @@
       b.appendChild(el('time', null, fmtDate(p.date)));
       b.appendChild(el('h3', null, p.title));
       b.appendChild(el('p', null, excerpt(p)));
-      b.appendChild(byline(p));
+      var foot = el('div', 'post-foot'); foot.appendChild(byline(p));
+      var lb = likeButton(p); if (lb) foot.appendChild(lb);
+      b.appendChild(foot);
       a.appendChild(b);
       listEl.appendChild(a);
     });
@@ -93,6 +128,8 @@
       postEl.appendChild(g);
     }
     var body = el('div', 'post-body'); renderBody(p.body, body); postEl.appendChild(body);
+    var lb = likeButton(p, true);
+    if (lb) { var end = el('div', 'post-like'); end.appendChild(lb); end.appendChild(el('span', 'muted', 'Like this post? Likes are anonymous.')); postEl.appendChild(end); }
     window.scrollTo(0, 0);
   }
 

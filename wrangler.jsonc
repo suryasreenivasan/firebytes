@@ -16,5 +16,7 @@
   "durable_objects": {
     "bindings": [{ "name": "BLOG", "class_name": "BlogStore" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BlogStore"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BlogStore"] }],
+  // Every hour: email the team about scheduled blog posts that just went live and new website updates.
+  "triggers": { "crons": ["7 * * * *"] }
 }

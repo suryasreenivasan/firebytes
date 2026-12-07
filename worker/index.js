@@ -8,6 +8,33 @@ import KEYS from './keys.json';
 import ROBOLYST_IDS from './robolyst-members.json';
 // Built-in posts from the website. Each is copied into the blog store once, then managed on /write like any other post.
 import BUILT_IN from '../public/data/posts.json';
+// Names for emails about new posts.
+import MEMBERS from '../public/data/members.json';
+// Website updates to tell the team about. Each one is emailed once (see notifyDue).
+import UPDATES from '../public/data/updates.json';
+
+// Today's date in Arizona, as YYYY-MM-DD.
+function azToday() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Phoenix' });
+}
+
+// Sends a Robolyst announcement (email, push and in-app) to the given members. Needs the ROBOLYST_KEY secret.
+// Aimed at named members, so it stays off the team Discord.
+async function robolystAnnounce(env, title, body, recipientIds, what) {
+  if (!env.ROBOLYST_KEY || !recipientIds.length) return false;
+  try {
+    const res = await fetch('https://robolyst.org/api/v1/announcements', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + env.ROBOLYST_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: title.slice(0, 140), body, recipientIds, send: true }),
+    });
+    if (res.ok) return true;
+    console.log(what + ' failed: ' + res.status + ' ' + (await res.text()).slice(0, 300));
+  } catch (e) {
+    console.log(what + ' failed: ' + e.message);
+  }
+  return false;
+}
 
 const canApprove = (who) => who.role === 'captain' || who.role === 'officer';
 
@@ -96,22 +123,11 @@ async function emailSignInAlert(env, member, d) {
 // Robolyst message (email, push and in-app), used when the email can't be sent. Needs the ROBOLYST_KEY secret.
 async function robolystSignInAlert(env, member, d) {
   const recipient = ROBOLYST_IDS[member];
-  if (!env.ROBOLYST_KEY || !recipient) return false;
+  if (!recipient) return false;
   const body = [ALERT_INTRO,
     'When: ' + d.when + (d.where ? '\nWhere: near ' + d.where : '') + '\nDevice: ' + d.device,
     ALERT_ADVICE].join('\n\n');
-  try {
-    const res = await fetch('https://robolyst.org/api/v1/announcements', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + env.ROBOLYST_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'New sign-in with your blog posting key', body, recipientIds: [recipient], send: true }),
-    });
-    if (res.ok) return true;
-    console.log('Sign-in alert for ' + member + ' failed: ' + res.status + ' ' + (await res.text()).slice(0, 300));
-  } catch (e) {
-    console.log('Sign-in alert for ' + member + ' failed: ' + e.message);
-  }
-  return false;
+  return robolystAnnounce(env, 'New sign-in with your blog posting key', body, [recipient], 'Sign-in alert for ' + member);
 }
 
 // Tells a member their posting key was just used to sign in, like a new sign-in alert from Google:
@@ -133,6 +149,8 @@ export default {
       return env.ASSETS.fetch(request);
     }
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request) });
+    // Internal routes are only for the scheduled job below, never from the internet.
+    if (url.pathname.startsWith('/api/internal')) return json({ error: 'Not found' }, 404);
     const stub = env.BLOG.get(env.BLOG.idFromName('blog'));
     const res = await stub.fetch(request);
     // A successful sign-in on /write: alert the member without slowing the sign-in down.
@@ -143,6 +161,13 @@ export default {
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(corsHeaders(request))) out.headers.set(k, v);
     return out;
+  },
+
+  // Runs every hour (wrangler.jsonc triggers): emails the team about scheduled posts that just went live
+  // and about website updates that haven't been sent yet.
+  async scheduled(event, env, ctx) {
+    const stub = env.BLOG.get(env.BLOG.idFromName('blog'));
+    ctx.waitUntil(stub.fetch('https://blog.internal/api/internal/notify', { method: 'POST' }));
   },
 };
 
@@ -204,7 +229,52 @@ export class BlogStore extends DurableObject {
     try { this.sql.exec('ALTER TABLE images ADD COLUMN url TEXT'); } catch (e) {}
     try { this.sql.exec('ALTER TABLE posts ADD COLUMN legacy TEXT'); } catch (e) {}
     this.sql.exec('CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY)');
+    // Anonymous likes: voter is a hash of a random id the reader's browser made, ip a hash of their network,
+    // so nobody's name or address is stored.
+    this.sql.exec('CREATE TABLE IF NOT EXISTS likes (post TEXT NOT NULL, voter TEXT NOT NULL, ip TEXT NOT NULL, PRIMARY KEY (post, voter))');
+    // notified = 1 once the team has been emailed about the post. Posts that were already live when this
+    // was added count as sent, so nobody gets emails about old posts.
+    let added = false;
+    try { this.sql.exec('ALTER TABLE posts ADD COLUMN notified INTEGER NOT NULL DEFAULT 0'); added = true; } catch (e) {}
+    if (added) this.sql.exec("UPDATE posts SET notified = 1 WHERE status = 'published' AND date <= ?", azToday());
+    // Website updates already emailed to the team (ids from public/data/updates.json).
+    this.sql.exec('CREATE TABLE IF NOT EXISTS announced (id TEXT PRIMARY KEY)');
     this.seedBuiltIn();
+  }
+
+  // Emails the team (through Robolyst) about posts that are live now and haven't been announced yet,
+  // and about new entries in public/data/updates.json.
+  async notifyDue() {
+    if (!this.env.ROBOLYST_KEY || this.notifying) return;
+    this.notifying = true;
+    try {
+      const everyone = [...new Set(Object.values(ROBOLYST_IDS))];
+      const due = this.sql.exec("SELECT id, member, title, summary, body, date, legacy FROM posts WHERE status = 'published' AND notified = 0 AND date <= ? ORDER BY date, created", azToday()).toArray();
+      for (const p of due) {
+        this.sql.exec('UPDATE posts SET notified = 1 WHERE id = ?', p.id);
+        const author = (MEMBERS[p.member] || {}).name || 'A Firebytes member';
+        const link = 'https://firebytes32734.com/blog?post=' + encodeURIComponent(p.legacy || 'p-' + p.id);
+        const teaser = p.summary || (p.body.length > 280 ? p.body.slice(0, 277).replace(/\s\S*$/, '') + '…' : p.body);
+        const body = author + ' just posted on the Firebytes blog: "' + p.title + '"\n\n' + teaser + '\n\nRead it here: ' + link;
+        const ok = await robolystAnnounce(this.env, 'New blog post: ' + p.title, body, everyone, 'Blog post email for ' + p.id);
+        if (!ok) this.sql.exec('UPDATE posts SET notified = 0 WHERE id = ?', p.id);
+      }
+      for (const u of Array.isArray(UPDATES) ? UPDATES : []) {
+        if (!u || !u.id || !u.title || (u.date && u.date > azToday())) continue;
+        if (this.sql.exec('SELECT id FROM announced WHERE id = ?', u.id).toArray().length) continue;
+        this.sql.exec('INSERT INTO announced (id) VALUES (?)', u.id);
+        const body = (u.text || '') + (u.link ? '\n\nTake a look: ' + u.link : '');
+        const ok = await robolystAnnounce(this.env, 'Website update: ' + u.title, body, everyone, 'Website update email ' + u.id);
+        if (!ok) this.sql.exec('DELETE FROM announced WHERE id = ?', u.id);
+      }
+    } finally {
+      this.notifying = false;
+    }
+  }
+
+  // Run the emails in the background so saving a post stays fast.
+  notifySoon() {
+    this.ctx.waitUntil(this.notifyDue().catch((e) => console.log('notify failed: ' + e.message)));
   }
 
   // Copies each built-in post in once. A post that was edited or deleted here is never copied again.
@@ -234,7 +304,8 @@ export class BlogStore extends DurableObject {
   }
 
   listPosts(where = "status = 'published'", ...args) {
-    return this.sql.exec(`SELECT id, member, title, summary, body, date, created, status, legacy FROM posts WHERE ${where} ORDER BY date DESC, created DESC`, ...args)
+    return this.sql.exec(`SELECT id, member, title, summary, body, date, created, status, legacy,
+      (SELECT COUNT(*) FROM likes WHERE likes.post = posts.id) AS likes FROM posts WHERE ${where} ORDER BY date DESC, created DESC`, ...args)
       .toArray().map((p) => ({ ...p, photos: this.photosFor(p.id) }));
   }
 
@@ -243,6 +314,36 @@ export class BlogStore extends DurableObject {
     const parts = url.pathname.split('/').filter(Boolean); // ['api', ...]
 
     if (request.method === 'GET' && parts[1] === 'health') return json({ ok: true });
+
+    // From the hourly scheduled job only (the Worker blocks /api/internal from the internet).
+    if (request.method === 'POST' && parts[1] === 'internal' && parts[2] === 'notify') {
+      await this.notifyDue();
+      return json({ ok: true });
+    }
+
+    // Like or unlike a post, anonymously. client is a random id the reader's browser made.
+    if (request.method === 'POST' && parts[1] === 'posts' && parts[2] && parts[3] === 'like') {
+      let input;
+      try { input = await request.json(); } catch { return json({ error: 'Could not read that.' }, 400); }
+      const client = typeof input.client === 'string' ? input.client : '';
+      if (!/^[A-Za-z0-9-]{16,64}$/.test(client)) return json({ error: 'Could not read that.' }, 400);
+      const post = this.sql.exec("SELECT id FROM posts WHERE id = ? AND status = 'published'", parts[2]).toArray()[0];
+      if (!post) return json({ error: 'That post no longer exists.' }, 404);
+      const hash = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      const voter = await hash('like:' + client);
+      const ip = await hash('ip:' + (request.headers.get('CF-Connecting-IP') || '') + ':' + post.id);
+      if (input.like) {
+        const already = this.sql.exec('SELECT 1 FROM likes WHERE post = ? AND voter = ?', post.id, voter).toArray().length;
+        // A cap per network per post, so one person can't pile on likes (a whole school can still like it).
+        const fromIp = this.sql.exec('SELECT COUNT(*) AS n FROM likes WHERE post = ? AND ip = ?', post.id, ip).toArray()[0].n;
+        if (!already && fromIp >= 40) return json({ error: 'Too many likes from this network.' }, 429);
+        this.sql.exec('INSERT OR IGNORE INTO likes (post, voter, ip) VALUES (?, ?, ?)', post.id, voter, ip);
+      } else {
+        this.sql.exec('DELETE FROM likes WHERE post = ? AND voter = ?', post.id, voter);
+      }
+      const likes = this.sql.exec('SELECT COUNT(*) AS n FROM likes WHERE post = ?', post.id).toArray()[0].n;
+      return json({ likes, liked: !!input.like });
+    }
 
     if (request.method === 'GET' && parts[1] === 'posts' && parts.length === 2) {
       return json({ posts: this.listPosts(), seeded: true }, 200, { 'Cache-Control': 'public, max-age=30' });
@@ -275,6 +376,7 @@ export class BlogStore extends DurableObject {
       const found = this.sql.exec('SELECT id FROM posts WHERE id = ?', parts[2]).toArray()[0];
       if (!found) return json({ error: 'That post no longer exists.' }, 404);
       this.sql.exec("UPDATE posts SET status = 'published' WHERE id = ?", parts[2]);
+      this.notifySoon();
       return json({ approved: parts[2] });
     }
 
@@ -302,6 +404,7 @@ export class BlogStore extends DurableObject {
         this.sql.exec('INSERT INTO images (id, post, seq, type, data) VALUES (?, ?, ?, ?, ?)',
           crypto.randomUUID(), id, i, img.type, img.bytes.buffer);
       });
+      if (status === 'published') this.notifySoon();
       return json({ id, status, photos: this.photosFor(id) }, 201);
     }
 
@@ -339,6 +442,8 @@ export class BlogStore extends DurableObject {
       const status = canApprove(who) ? post.status : 'pending';
       this.sql.exec('UPDATE posts SET title = ?, summary = ?, body = ?, date = ?, status = ? WHERE id = ?',
         title, summary, body, date, status, parts[2]);
+      // Moving a scheduled post's date to today publishes it, so tell the team.
+      if (status === 'published') this.notifySoon();
       return json({ id: parts[2], status, photos: this.photosFor(parts[2]) });
     }
 
@@ -351,6 +456,7 @@ export class BlogStore extends DurableObject {
       const allowed = post.member === who.id || who.role === 'captain' || (canApprove(who) && post.status === 'pending');
       if (!allowed) return json({ error: 'You can only delete your own posts.' }, 403);
       this.sql.exec('DELETE FROM images WHERE post = ?', parts[2]);
+      this.sql.exec('DELETE FROM likes WHERE post = ?', parts[2]);
       this.sql.exec('DELETE FROM posts WHERE id = ?', parts[2]);
       return json({ deleted: parts[2] });
     }

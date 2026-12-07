@@ -46,3 +46,15 @@ Robolyst (backup):
 - `worker/robolyst-members.json` maps each member ID to their Robolyst roster ID. Add new members there when you give them a key.
 
 If an alert can't be sent, the reason is logged under Workers & Pages > firebytes > Logs.
+
+## Emails to the team about new posts and website updates
+
+These go out through Robolyst (email, push and in-app) to every member in `worker/robolyst-members.json`, using the same `ROBOLYST_KEY` secret as sign-in alerts.
+
+- **New blog posts:** when a post goes live (published by an officer, approved, or a scheduled post reaching its date), everyone gets "New blog post: ..." with a link. Scheduled posts are checked every hour. Each post is only announced once, and editing an old post doesn't send anything.
+- **Website updates:** add an entry to `public/data/updates.json` (`id`, `date`, `title`, `text`, optional `link`) and push. Within an hour everyone gets "Website update: ...". Each `id` is sent once; an entry dated in the future waits for that day.
+
+## Likes
+
+Anyone can like a post on /blog. Likes are anonymous: the reader's browser makes a random ID, and the blog stores only a hash of it (plus a hash of their network, so one person can't add hundreds of likes). Liking again from the same browser removes the like.
+

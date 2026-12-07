@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07080c">
+<title>Build Season Tycoon — Firebytes Arcade</title>
+<meta name="description" content="Start the season with $0. Fundraise, invest in sponsors and grants, and buy every part of The Phoenix as fast as you can.">
+<meta property="og:title" content="Build Season Tycoon — Firebytes Arcade">
+<meta property="og:description" content="Start the season with $0. Fundraise, invest in sponsors and grants, and buy every part of The Phoenix as fast as you can.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Firebytes FTC 32734">
+<meta property="og:image" content="https://firebytes32734.com/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Firebytes, FIRST Tech Challenge Team 32734, with a CAD render of our robot">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Build Season Tycoon — Firebytes Arcade">
+<meta name="twitter:description" content="Start the season with $0. Fundraise, invest in sponsors and grants, and buy every part of The Phoenix as fast as you can.">
+<meta name="twitter:image" content="https://firebytes32734.com/og-image.jpg">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css?v=24">
+<link rel="stylesheet" href="/games/arcade.css?v=1">
+</head>
+<body>
+<header class="nav" id="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="/">
+      <span class="mark"><img src="/logo.png?v=2" alt="Firebytes logo" onerror="this.parentNode.classList.add('nologo');this.remove()"><span>FB</span></span>
+      FIREBYTES
+    </a>
+    <button class="burger" id="burger" aria-label="Menu">&#9776;</button>
+    <nav class="nav-links" id="navlinks">
+      <a href="/">About</a>
+      <a href="/robot">Robot</a>
+      <a href="/cad">3D Model</a>
+      <a href="/outreach">Outreach</a>
+      <a href="/team">Team</a>
+      <a href="/officers">Officers</a>
+      <a href="/gallery">Gallery</a>
+      <a href="/join">Join</a>
+      <a href="/blog">Blog</a>
+      <a href="/games" class="active">Games</a>
+      <a href="/join">Contact</a>
+      <a class="nav-cta" href="https://robolyst.org/donate/firebytes" target="_blank" rel="noopener">Donate</a>
+    </nav>
+  </div>
+</header>
+<section class="game-page">
+  <div class="wrap">
+    <div class="game-top">
+      <div><a class="game-back" href="/games">&larr; All games</a><h1>Build Season Tycoon</h1></div>
+      <div class="game-scores"><span><small>Time</small><b id="score">0</b></span><span><small>Best</small><b id="best">–</b></span></div>
+    </div>
+    <div class="game-stage" id="stage"><div class="game-overlay" id="overlay"></div></div>
+    
+    <p class="game-help"><b>How to play:</b> click Fundraise to earn money, buy fundraising that earns on its own, then buy the robot parts in order. Your fastest build season is saved.</p>
+  </div>
+</section>
+<footer>
+  <div class="wrap foot">
+    <div style="display:flex;align-items:center;gap:12px">
+      <span class="mark" style="width:28px;height:28px;flex:0 0 28px;font-size:.65rem"><img src="/logo.png?v=2" alt="" onerror="this.parentNode.classList.add('nologo');this.remove()"><span>FB</span></span>
+      <span><strong style="color:var(--text)">Firebytes</strong>, FTC Team 32734 at BASIS Phoenix, Arizona</span>
+    </div>
+    <div><a href="mailto:ftc32734@robolyst.org">ftc32734@robolyst.org</a><a href="https://www.instagram.com/firebird_robotics/" target="_blank" rel="noopener">Instagram</a><a href="https://robolyst.org/donate/firebytes" target="_blank" rel="noopener">Donate</a></div>
+  </div>
+</footer>
+<script src="/site.js?v=7" defer></script>
+<script src="/games/arcade.js?v=1"></script>
+<script src="/games/build-season.js?v=1"></script>
+</body>
+</html>

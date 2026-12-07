@@ -531,3 +531,14 @@ b.to-profile:hover{text-decoration:underline}
 @media(hover:none){.lb-hint{display:none}}
 .write-form-head{margin:0 0 4px;font-size:1.15rem}
 .write-actions .btn-ghost{margin-left:0}
+.post-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.like-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);border-radius:999px;padding:5px 12px 5px 10px;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer;transition:color .2s,border-color .2s,background .2s}
+.like-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .2s}
+.like-btn:hover{color:var(--text);border-color:rgba(255,90,31,.5)}
+.like-btn.liked{color:#ff5a1f;border-color:rgba(255,90,31,.55);background:rgba(255,90,31,.1)}
+.like-btn.liked svg{fill:currentColor}
+.like-btn.pop svg{animation:likepop .35s ease}
+.like-btn.big{padding:9px 18px 9px 14px;font-size:1rem}
+.like-btn.big svg{width:22px;height:22px}
+@keyframes likepop{40%{transform:scale(1.35)}}
+.post-like{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:34px;padding-top:22px;border-top:1px solid var(--line)}

@@ -1,0 +1,65 @@
+/* Firebytes Arcade: shared look for the game pages. */
+.game-page{padding:110px 0 70px}
+.game-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.game-top h1{font-size:clamp(1.6rem,3.6vw,2.4rem);margin:0}
+.game-back{color:var(--muted);font-size:.92rem;text-decoration:none}
+.game-back:hover{color:var(--ember)}
+.game-scores{display:flex;gap:10px}
+.game-scores span{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-weight:600;font-variant-numeric:tabular-nums}
+.game-scores small{color:var(--muted);font-weight:500;margin-right:6px}
+.game-stage{position:relative;max-width:900px;margin:0 auto;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0b0e15;box-shadow:0 30px 80px rgba(0,0,0,.5);touch-action:none;user-select:none;-webkit-user-select:none}
+.game-stage canvas{display:block;width:auto;height:auto;max-width:100%;max-height:calc(100vh - 230px);margin:0 auto}
+.game-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:24px;background:rgba(7,8,12,.72);backdrop-filter:blur(3px)}
+.game-overlay[hidden]{display:none}
+.game-overlay h2{margin:0;font-size:clamp(1.5rem,4vw,2.3rem)}
+.game-overlay p{margin:0;color:#c9d1e0;max-width:480px}
+.game-overlay .btn{margin-top:8px}
+.game-help{max-width:900px;margin:18px auto 0;color:var(--muted);font-size:.95rem}
+.game-help b{color:var(--text)}
+.game-pad{display:none;justify-content:center;gap:10px;margin-top:14px}
+.game-pad button{width:62px;height:52px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:1.2rem}
+@media (hover:none){.game-pad{display:flex}}
+/* Games list */
+.arcade-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:22px}
+.arcade-card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012));color:inherit;text-decoration:none;transition:transform .25s,border-color .25s}
+.arcade-card:hover{transform:translateY(-4px);border-color:rgba(255,176,32,.45)}
+.arcade-card canvas{display:block;width:100%;aspect-ratio:16/10;background:#0b0e15}
+.arcade-card div{padding:18px 20px 20px}
+.arcade-card h3{margin:0 0 6px;font-size:1.2rem}
+.arcade-card p{margin:0 0 12px;color:var(--muted);font-size:.95rem}
+.arcade-card .play{color:var(--ember);font-weight:600}
+.arcade-card.soon{border-style:dashed;cursor:default}
+.arcade-card.soon:hover{transform:none;border-color:var(--line)}
+.arcade-soon-art{aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;font-size:3rem;font-weight:700;color:rgba(255,176,32,.5);background:repeating-linear-gradient(135deg,#0b0e15 0 18px,#0e121b 18px 36px)}
+/* Pit Memory */
+.memory-board{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:18px;max-width:640px;margin:0 auto}
+.memory-card{position:relative;aspect-ratio:1;border:0;padding:0;background:none;cursor:pointer;perspective:700px}
+.memory-front,.memory-back{position:absolute;inset:0;border-radius:14px;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;transition:transform .35s ease;border:1px solid var(--line)}
+.memory-front{background:#171c26;transform:rotateY(180deg)}
+.memory-front canvas{width:100%;height:100%}
+.memory-back{background:linear-gradient(140deg,#2a1408,#120d0a);}
+.memory-back img{width:52%;opacity:.9}
+.memory-card.up .memory-front{transform:rotateY(0)}
+.memory-card.up .memory-back{transform:rotateY(-180deg)}
+.memory-card.done .memory-front{border-color:rgba(255,176,32,.6);box-shadow:0 0 0 2px rgba(255,176,32,.25) inset}
+.memory-card:focus-visible{outline:2px solid var(--ember);outline-offset:3px;border-radius:14px}
+/* Build Season Tycoon */
+.tycoon{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:22px;min-height:520px}
+.tycoon h3{margin:16px 0 8px;font-size:1rem;color:var(--muted);font-weight:600}
+.tycoon-main{text-align:center}
+.tycoon-money{font-size:2.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+.tycoon-rate{color:var(--muted);margin-bottom:18px}
+.tycoon-click{width:170px;height:170px;border-radius:50%;border:0;cursor:pointer;background:radial-gradient(circle at 35% 30%,#ffd27a,#ff5a1f 70%);color:#1a0b02;font-weight:700;font-size:1.2rem;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 14px 40px rgba(255,90,31,.35)}
+.tycoon-click small{font-weight:600;opacity:.8}
+.tycoon-click:active,.tycoon-click.pop{transform:scale(.95)}
+.tycoon-click.pop{animation:typop .15s}
+@keyframes typop{50%{transform:scale(.93)}}
+.tycoon-robot{text-align:left;margin-top:14px}
+.tycoon-item{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;text-align:left;background:#141923;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px;color:var(--text);cursor:pointer;font:inherit}
+.tycoon-item span{display:flex;flex-direction:column}
+.tycoon-item small{color:var(--muted);font-size:.8rem}
+.tycoon-item em{font-style:normal;color:var(--ember);font-weight:600;white-space:nowrap}
+.tycoon-item:disabled{opacity:.45;cursor:default}
+.tycoon-item.built{opacity:1;border-color:rgba(255,176,32,.45)}
+.tycoon-item.built em{color:#7ee2a8}
+@media (max-width:700px){.tycoon{grid-template-columns:1fr}.tycoon-click{width:140px;height:140px}}
