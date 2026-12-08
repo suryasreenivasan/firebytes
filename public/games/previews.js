@@ -66,16 +66,20 @@
       c.fillStyle = '#7ee2a8'; c.font = '800 22px "Space Grotesk", Inter, sans-serif'; c.textAlign = 'center'; c.fillText('MATCH! +150', 255, 380);
     },
     'krillion': function (c, W, H) {
-      var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#173a5e'); g.addColorStop(0.35, '#0a1a33'); g.addColorStop(1, '#03060e'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-      c.fillStyle = 'rgba(77,227,255,.18)'; for (var r = 0; r < 6; r++) c.fillRect(0, 70 + r * 3, W, 1);
-      for (var b = 0; b < 40; b++) { c.fillStyle = 'rgba(232,241,255,' + (0.15 + (b % 5) * 0.08) + ')'; c.fillRect((b * 97) % W, 120 + (b * 53) % 260, 3, 3); }
-      c.fillStyle = '#ff5d8f'; c.font = '86px VT323, ui-monospace, monospace'; c.textAlign = 'center'; c.fillText('KRILLION', W / 2 - 4, 168);
-      c.fillStyle = '#e8f1ff'; c.fillText('KRILLION', W / 2, 164);
-      c.fillStyle = '#7d93b8'; c.font = '26px VT323, ui-monospace, monospace'; c.fillText('ROBOTICS EDITION', W / 2, 204);
-      c.fillStyle = 'rgba(16,29,51,.95)'; c.fillRect(150, 236, 340, 58); c.strokeStyle = '#4de3ff'; c.lineWidth = 3; c.strokeRect(150, 236, 340, 58);
-      c.fillStyle = '#e8f1ff'; c.font = '28px VT323, ui-monospace, monospace'; c.textAlign = 'left'; c.fillText('> mecanum_', 166, 274);
-      c.fillStyle = '#ffd166'; c.textAlign = 'center'; c.font = '30px VT323, ui-monospace, monospace'; c.fillText('★ DEEP CUT ★', W / 2, 340);
-      c.fillStyle = '#ffd166'; [[520, 300], [532, 292], [544, 300]].forEach(function (p) { c.fillRect(p[0], p[1], 8, 8); });
+      // Underwater dive: light from the surface, depth marks, and an answer being typed
+      var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1d5a86'); g.addColorStop(0.3, '#0d2d4f'); g.addColorStop(1, '#030914'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+      c.save(); c.globalCompositeOperation = 'lighter';
+      for (var r = 0; r < 5; r++) { var x0 = 80 + r * 120, rg = c.createLinearGradient(0, 0, 0, H * 0.8); rg.addColorStop(0, 'rgba(160,230,255,.16)'); rg.addColorStop(1, 'rgba(160,230,255,0)'); c.fillStyle = rg; c.beginPath(); c.moveTo(x0, 0); c.lineTo(x0 + 40, 0); c.lineTo(x0 + 110, H * 0.8); c.lineTo(x0 + 20, H * 0.8); c.fill(); }
+      c.restore();
+      for (var b = 0; b < 26; b++) { var bx = (b * 97) % W, by = 60 + (b * 61) % 320, br = 1.5 + (b % 4); c.strokeStyle = 'rgba(200,240,255,.35)'; c.lineWidth = 1.2; c.beginPath(); c.arc(bx, by, br, 0, 7); c.stroke(); }
+      c.fillStyle = 'rgba(143,239,255,.55)'; c.font = '600 13px Inter, sans-serif'; c.textAlign = 'right';
+      ['0 m', '1,000 m', '3,000 m', '5,500 m'].forEach(function (t, i) { var y = 70 + i * 95; c.fillText(t, W - 18, y); c.fillRect(W - 14, y - 4, 10, 2); });
+      c.textAlign = 'center'; c.shadowColor = 'rgba(77,227,255,.7)'; c.shadowBlur = 22;
+      c.fillStyle = '#eafcff'; c.font = '800 64px "Space Grotesk", Inter, sans-serif'; c.fillText('KRILLION', W / 2 - 20, 150); c.shadowBlur = 0;
+      c.fillStyle = '#8fefff'; c.font = '600 16px Inter, sans-serif'; c.fillText('ROBOTICS EDITION', W / 2 - 20, 180);
+      c.fillStyle = 'rgba(6,16,31,.85)'; A.rr(c, 150, 214, 300, 54, 12); c.fill(); c.strokeStyle = '#4de3ff'; c.lineWidth = 2; A.rr(c, 150, 214, 300, 54, 12); c.stroke();
+      c.fillStyle = '#eafcff'; c.font = '600 22px Inter, sans-serif'; c.textAlign = 'left'; c.fillText('mecanum', 170, 249); c.fillStyle = '#4de3ff'; c.fillRect(268, 230, 2, 24);
+      c.textAlign = 'center'; c.fillStyle = '#ffd166'; c.font = '700 20px "Space Grotesk", Inter, sans-serif'; c.fillText('★ Deep cut · +80', W / 2 - 20, 312);
     },
     'autonomous-dash': function (c, W, H) {
       c.fillStyle = '#080a10'; c.fillRect(0, 0, W, H);

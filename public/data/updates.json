@@ -54,5 +54,12 @@
   "title": "Daily high scores on every game",
   "text": "Every game now has a Today's #1. Beat the top score of the day and you get to put your name on it, so everyone who plays sees it until someone beats you or the day resets. It works in Robotics Krillion, Pollen Run, Thruster Flight, Parts Sort, Autonomous Dash and Pit Memory. Keep names friendly or they won't go through.\n\nOfficers and captains can also see how many people visit the website, which pages they read and where they came from at firebytes32734.com/stats, using their posting key.",
   "link": "https://firebytes32734.com/games"
+ },
+ {
+  "id": "2026-12-08-towers-krillion-look",
+  "date": "2026-12-08",
+  "title": "Smoother towers and a cleaner Krillion banner",
+  "text": "In Thruster Flight, the towers that move up and down now slide as one solid piece on a mount in the floor and ceiling, with amber arrows so you can tell which ones move. Before, they looked like they were stretching.\n\nThe Robotics Krillion banner on the Games page now matches the rest of the website instead of using the pixel font. The game itself is unchanged.\n\nOfficers and captains: if someone gets today's #1 in a game with a name that isn't appropriate, go to firebytes32734.com/stats, enter your posting key, and press Remove next to it. It comes off the games right away.",
+  "link": "https://firebytes32734.com/games"
  }
 ]

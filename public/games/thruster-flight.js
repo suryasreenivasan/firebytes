@@ -58,8 +58,12 @@
   }
 
   // ---------- Field towers ----------
-  function tower(ctx, x, y, h, top, t) {
+  // The metal pattern is pinned to the cap end (the end facing the gap), so when a tower moves
+  // the whole piece slides as one solid part instead of looking stretched.
+  function tower(ctx, x, y, h, top, t, moving) {
     if (h <= 0) return;
+    var anchor = top ? y + h : y;
+    function from(start) { return anchor + Math.floor((start - anchor) / 14) * 14; }
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x + 8, y, PW, h);
     // Two aluminum rails with cross bracing
@@ -67,12 +71,12 @@
       var g = ctx.createLinearGradient(rx, 0, rx + 14, 0); g.addColorStop(0, '#eef1f5'); g.addColorStop(0.5, '#a3abb8'); g.addColorStop(1, '#6d7584');
       ctx.fillStyle = g; ctx.fillRect(rx, y, 14, h);
       ctx.fillStyle = 'rgba(30,34,42,.6)';
-      for (var hy = y + 8; hy < y + h - 4; hy += 14) { ctx.beginPath(); ctx.arc(rx + 7, hy, 2.2, 0, Math.PI * 2); ctx.fill(); }
+      for (var hy = from(y) + 7; hy < y + h - 3; hy += 14) { if (hy < y + 3) continue; ctx.beginPath(); ctx.arc(rx + 7, hy, 2.2, 0, Math.PI * 2); ctx.fill(); }
     });
     ctx.save(); ctx.beginPath(); ctx.rect(x + 14, y, PW - 28, h); ctx.clip();
     ctx.fillStyle = 'rgba(20,24,32,.55)'; ctx.fillRect(x + 14, y, PW - 28, h);
     ctx.strokeStyle = '#8f98a7'; ctx.lineWidth = 5;
-    for (var by = y - 60; by < y + h; by += 60) { ctx.beginPath(); ctx.moveTo(x + 14, by); ctx.lineTo(x + PW - 14, by + 60); ctx.moveTo(x + PW - 14, by); ctx.lineTo(x + 14, by + 60); ctx.stroke(); }
+    for (var by = anchor + Math.floor((y - anchor) / 60) * 60 - 60; by < y + h; by += 60) { ctx.beginPath(); ctx.moveTo(x + 14, by); ctx.lineTo(x + PW - 14, by + 60); ctx.moveTo(x + PW - 14, by); ctx.lineTo(x + 14, by + 60); ctx.stroke(); }
     ctx.restore();
     // Hazard cap facing the gap, with a blinking beacon
     var cy = top ? y + h - 18 : y;
@@ -84,6 +88,21 @@
     ctx.fillStyle = on ? '#ff3b3b' : '#5a1414';
     if (on) { ctx.shadowColor = '#ff3b3b'; ctx.shadowBlur = 16; }
     ctx.beginPath(); ctx.arc(x + PW / 2, top ? cy + 24 : cy - 6, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    if (moving) {
+      // Moving towers ride in a mount: a sleeve in the floor, a bracket on the ceiling truss,
+      // and amber arrows on the cap so you can tell this one moves.
+      var mg = ctx.createLinearGradient(0, 0, 0, 22); mg.addColorStop(0, '#3a3f4a'); mg.addColorStop(1, '#1b1e25');
+      ctx.fillStyle = mg;
+      if (top) { ctx.fillRect(x - 10, 0, PW + 20, 16); ctx.fillStyle = '#ffb020'; ctx.fillRect(x - 10, 14, PW + 20, 3); }
+      else { ctx.fillRect(x - 10, GROUND - 16, PW + 20, 16); ctx.fillStyle = '#ffb020'; ctx.fillRect(x - 10, GROUND - 17, PW + 20, 3); }
+      ctx.fillStyle = on ? '#ffb020' : '#7a5410';
+      var ay = top ? cy + 9 : cy + 9;
+      [x + 12, x + PW - 12].forEach(function (ax) {
+        ctx.beginPath(); ctx.moveTo(ax, ay - 6); ctx.lineTo(ax + 5, ay - 1); ctx.lineTo(ax - 5, ay - 1); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(ax, ay + 6); ctx.lineTo(ax + 5, ay + 1); ctx.lineTo(ax - 5, ay + 1); ctx.closePath(); ctx.fill();
+      });
+    }
     ctx.restore();
   }
 
@@ -122,7 +141,7 @@
       }
       d.towers.forEach(function (p) {
         p.x -= d.speed * dt;
-        if (p.move) { p.phase += dt * p.spd; p.mid = p.base + Math.sin(p.phase) * p.move; }
+        if (p.move) { p.phase += dt * p.spd; var sw = Math.sin(p.phase); p.mid = p.base + sw * Math.abs(sw) * 0.35 * p.move + sw * 0.65 * p.move; }
         if (!p.done && p.x + PW < RX - 30) {
           p.done = true; d.cleared++; d.pts++;
           if (d.cleared >= d.next) { banner(d, d.cleared + ' TOWERS!', '#ffb020'); d.next = d.next < 25 ? 25 : d.next + 25; }
@@ -166,8 +185,8 @@
       if (first < W) ctx.drawImage(far, 0, 0, (W - first) * 2, H * 2, first, 0, W - first, H);
       drawWall(ctx, dist * 0.5);
       (d.towers || []).forEach(function (p) {
-        tower(ctx, p.x, -10, p.mid - p.gap / 2 + 10, true, t);
-        tower(ctx, p.x, p.mid + p.gap / 2, GROUND - p.mid - p.gap / 2, false, t);
+        tower(ctx, p.x, -10, p.mid - p.gap / 2 + 10, true, t, !!p.move);
+        tower(ctx, p.x, p.mid + p.gap / 2, GROUND - p.mid - p.gap / 2, false, t, !!p.move);
         if (p.item && !p.gotItem) {
           var bob = Math.sin(t * 4 + p.x * 0.02) * 4;
           if (p.item === 'pollen') Arcade.pollen(ctx, p.x + PW / 2, p.mid + bob, 15, true, t * 2);

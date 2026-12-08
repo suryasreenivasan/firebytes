@@ -3,6 +3,7 @@
   var API = window.BLOG_API;
   var $ = function (id) { return document.getElementById(id); };
   var GAMES = { 'krillion': 'Robotics Krillion', 'pollen-run': 'Pollen Run', 'thruster-flight': 'Thruster Flight', 'parts-sort': 'Parts Sort', 'autonomous-dash': 'Autonomous Dash', 'pit-memory': 'Pit Memory' };
+  var KEY = ''; // kept only in memory while this page is open, for removing scores
   var fmt = function (n) { return Number(n || 0).toLocaleString(); };
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
@@ -15,10 +16,33 @@
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
         if (!x.ok) { err.textContent = x.j.error || 'Could not load the stats.'; return; }
-        err.textContent = ''; $('key').value = ''; $('signin').hidden = true; render(x.j);
+        err.textContent = ''; KEY = key; $('key').value = ''; $('signin').hidden = true; render(x.j);
       })
       .catch(function () { err.textContent = 'Could not reach the stats server. Try again.'; });
   });
+
+  // Today's #1 per game, with a Remove button for names that shouldn't be up there.
+  function renderScores(scores) {
+    var sc = $('scores'); sc.innerHTML = '';
+    Object.keys(GAMES).forEach(function (k) {
+      var t = scores[k], tr = el('tr');
+      tr.appendChild(el('td', null, GAMES[k])); tr.appendChild(el('td', t ? null : 'muted', t ? t.name : 'No score yet')); tr.appendChild(el('td', 'num', t ? fmt(t.score) : ''));
+      var act = el('td', 'stat-act');
+      if (t) {
+        var b = el('button', 'stat-remove', 'Remove'); b.type = 'button';
+        b.addEventListener('click', function () {
+          if (!confirm('Remove "' + t.name + '" (' + t.score + ') as today’s #1 in ' + GAMES[k] + '? The next player who scores gets the spot.')) return;
+          b.disabled = true; b.textContent = 'Removing…';
+          fetch(API + '/api/scores/' + k, { method: 'DELETE', headers: { Authorization: 'Bearer ' + KEY } })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+            .then(function (x) { if (x.ok) renderScores(x.j.scores || {}); else { b.disabled = false; b.textContent = 'Remove'; alert(x.j.error || 'Could not remove it.'); } })
+            .catch(function () { b.disabled = false; b.textContent = 'Remove'; alert('Could not reach the server. Try again.'); });
+        });
+        act.appendChild(b);
+      }
+      tr.appendChild(act); sc.appendChild(tr);
+    });
+  }
 
   function render(s) {
     var tiles = $('tiles'); tiles.innerHTML = '';
@@ -52,12 +76,7 @@
     }
     table('pages', s.pages.map(function (p) { return [p.path === '/' ? '/ (home)' : p.path, p.views]; }), 2, 'No visits counted yet.');
     table('sources', s.sources.map(function (p) { return [p.host, p.visits]; }), 2, 'No outside links yet.');
-    var sc = $('scores'); sc.innerHTML = '';
-    Object.keys(GAMES).forEach(function (k) {
-      var t = (s.scores || {})[k], tr = el('tr');
-      tr.appendChild(el('td', null, GAMES[k])); tr.appendChild(el('td', t ? null : 'muted', t ? t.name : 'No score yet')); tr.appendChild(el('td', 'num', t ? fmt(t.score) : ''));
-      sc.appendChild(tr);
-    });
+    renderScores(s.scores || {});
     $('report').hidden = false;
   }
 })();

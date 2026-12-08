@@ -575,3 +575,6 @@ b.to-profile:hover{text-decoration:underline}
 .stat-bar{height:4px;border-radius:2px;background:rgba(255,122,61,.55);margin-top:4px}
 .stat-note{color:var(--muted);font-size:.85rem;margin:8px 0 0}
 .write-card[hidden]{display:none}
+.stat-table td.stat-act{width:90px;text-align:right}
+.stat-remove{font:inherit;font-size:.82rem;font-weight:600;color:#ffb4a8;background:rgba(255,90,60,.1);border:1px solid rgba(255,90,60,.4);border-radius:8px;padding:4px 10px;cursor:pointer}
+.stat-remove:hover{background:rgba(255,90,60,.2)}.stat-remove:disabled{opacity:.6;cursor:default}

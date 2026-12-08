@@ -56,7 +56,7 @@ const SCORE_GAMES = { 'pollen-run': 2000, 'thruster-flight': 5000, 'parts-sort':
 const BAD_ROOTS = ['fuck', 'fuk', 'fck', 'shit', 'bitch', 'cunt', 'dick', 'pussy', 'asshole', 'bastard', 'slut', 'whore', 'faggot',
   'nigg', 'retard', 'porn', 'penis', 'vagina', 'boob', 'titty', 'jizz', 'piss', 'wank', 'twat', 'nazi', 'hitler', 'kkk', 'chink',
   'kike', 'tranny', 'molest', 'pedophile', 'horny', 'dildo', 'semen', 'nude', 'naked', 'stfu', 'gtfo', 'wtf', 'killyourself',
-  'suicide', 'damn', 'bollock', 'douche', 'skank', 'milf', 'negro', 'wetback', 'beaner', 'shlong', 'cumshot', 'blowjob', 'handjob'];
+  'suicide', 'damn', 'bollock', 'douche', 'skank', 'milf', 'negro', 'wetback', 'beaner', 'shlong', 'cumshot', 'blowjob', 'handjob', 'butthead', 'butthole', 'dumbass', 'jackass', 'smartass', 'fatass', 'dipshit', 'loser', 'stupid', 'idiot', 'moron'];
 // Short words that are only a problem on their own (so "Grape", "Torpedo" and "Essex" are fine).
 const BAD_WORDS = ['ass', 'arse', 'tit', 'tits', 'hell', 'butt', 'poop', 'pee', 'balls', 'cum', 'sex', 'sexy', 'anal', 'anus', 'rape',
   'pedo', 'hoe', 'hoes', 'thot', 'simp', 'spic', 'coon', 'gook', 'cock', 'crap', 'fag', 'dyke', 'kys', 'prick', 'bloody'];
@@ -448,6 +448,17 @@ export class BlogStore extends DurableObject {
     // Today's #1 score for every game.
     if (request.method === 'GET' && parts[1] === 'scores' && parts.length === 2) {
       return json({ day: azToday(), scores: this.todayScores() }, 200, { 'Cache-Control': 'public, max-age=10' });
+    }
+
+    // Officers and captains can take down today's #1 for a game (for example, a rude name that got through).
+    if (request.method === 'DELETE' && parts[1] === 'scores' && parts[2] && parts.length === 3) {
+      const who = await memberFor(request);
+      if (!who) return json({ error: 'That posting key is not valid.' }, 401);
+      if (!canApprove(who)) return json({ error: 'Only officers and captains can remove scores.' }, 403);
+      if (!SCORE_GAMES[parts[2]]) return json({ error: 'Unknown game.' }, 404);
+      this.sql.exec('DELETE FROM scores WHERE day = ? AND game = ?', azToday(), parts[2]);
+      console.log('Score removed for ' + parts[2] + ' by ' + who.id);
+      return json({ ok: true, scores: this.todayScores() });
     }
 
     // Claim today's #1 for a game: { score, name }. Only accepted if it beats the current #1.
