@@ -87,42 +87,7 @@
     ctx.restore();
   }
 
-  // ---------- The Phoenix, side view, with thrusters ----------
-  function phoenixSide(ctx, x, y, tilt, thrust, t, shield) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(1.25, 1.25);
-    var w = 74, h = 40;
-    // Thruster nozzles and flames
-    [-20, 18].forEach(function (nx) {
-      ctx.fillStyle = '#3a3f4a'; ctx.beginPath(); ctx.moveTo(nx - 7, h / 2 - 2); ctx.lineTo(nx + 7, h / 2 - 2); ctx.lineTo(nx + 10, h / 2 + 10); ctx.lineTo(nx - 10, h / 2 + 10); ctx.closePath(); ctx.fill();
-      var len = 10 + thrust * 46 + Math.random() * 8;
-      var fg = ctx.createLinearGradient(0, h / 2 + 10, 0, h / 2 + 10 + len);
-      fg.addColorStop(0, '#ffffff'); fg.addColorStop(0.2, '#9be7ff'); fg.addColorStop(0.5, '#ffb020'); fg.addColorStop(1, 'rgba(255,90,31,0)');
-      ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(nx - 8, h / 2 + 10); ctx.lineTo(nx + 8, h / 2 + 10); ctx.lineTo(nx + Math.random() * 3, h / 2 + 10 + len); ctx.closePath(); ctx.fill();
-    });
-    // Wheels
-    [-22, 22].forEach(function (wx) {
-      ctx.fillStyle = '#111317'; ctx.beginPath(); ctx.arc(wx, h / 2 - 4, 11, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#4a4f5a'; ctx.lineWidth = 2;
-      for (var r = 0; r < 6; r++) { var a = r * Math.PI / 3 + t * 9; ctx.beginPath(); ctx.moveTo(wx + Math.cos(a) * 4, h / 2 - 4 + Math.sin(a) * 4); ctx.lineTo(wx + Math.cos(a) * 10, h / 2 - 4 + Math.sin(a) * 10); ctx.stroke(); }
-    });
-    // Silver channel frame with holes
-    var fg2 = ctx.createLinearGradient(0, -6, 0, 10); fg2.addColorStop(0, '#f1f4f8'); fg2.addColorStop(1, '#8e97a5');
-    ctx.fillStyle = fg2; Arcade.rr(ctx, -w / 2, -2, w, 14, 3); ctx.fill();
-    ctx.fillStyle = 'rgba(30,34,42,.55)'; for (var hx = -w / 2 + 6; hx < w / 2 - 3; hx += 8) { ctx.beginPath(); ctx.arc(hx, 5, 1.6, 0, Math.PI * 2); ctx.fill(); }
-    // Black intake roller at the front (right), white printed transfer, black shooter box at the back
-    ctx.fillStyle = '#0d0e11'; ctx.beginPath(); ctx.arc(w / 2 - 2, 4, 9, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#2c2f36'; for (var k = 0; k < 6; k++) { var a2 = k * Math.PI / 3 + t * 12; ctx.beginPath(); ctx.arc(w / 2 - 2 + Math.cos(a2) * 8, 4 + Math.sin(a2) * 8, 2.6, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = '#e9e5dc'; Arcade.rr(ctx, -4, -16, 26, 16, 4); ctx.fill();
-    ctx.fillStyle = '#0d0e11'; Arcade.rr(ctx, -w / 2 + 4, -26, 30, 26, 5); ctx.fill();
-    Arcade.pollen(ctx, -w / 2 + 19, -14, 7);
-    ctx.fillStyle = '#f2c21b'; Arcade.rr(ctx, 24, -12, 10, 12, 2); ctx.fill();
-    ctx.fillStyle = '#3ddc6b'; ctx.beginPath(); ctx.arc(10, -20, 2.5, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    if (shield) {
-      ctx.save(); ctx.shadowColor = '#4b9bff'; ctx.shadowBlur = 18; ctx.strokeStyle = 'rgba(155,231,255,' + (0.55 + 0.3 * Math.sin(t * 6)) + ')'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(x, y, 62, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-    }
-  }
+  var phoenixSide = Arcade.phoenixSide;
   function puff(x, y, tilt) {
     for (var i = 0; i < 6; i++) flames.push({ x: x + Arcade.rand(-24, 24), y: y + 28, vx: -Arcade.rand(80, 160), vy: Arcade.rand(120, 260), life: Arcade.rand(0.3, 0.55), age: 0, r: Arcade.rand(3, 7) });
   }

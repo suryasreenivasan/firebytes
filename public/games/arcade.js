@@ -124,16 +124,25 @@
     var h = s / 2, t = spin || 0, P = parts == null ? 5 : parts;
     ctx.save(); ctx.translate(x, y); ctx.rotate(angle || 0);
     if (P < 1) { ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 2; A.rr(ctx, -h, -h * 0.82, s, s * 0.91, 6); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); return; }
-    ctx.fillStyle = 'rgba(0,0,0,.35)'; A.rr(ctx, -h + 4, -h + 6, s, s, 8); ctx.fill();
-    // Mecanum wheels peeking out at the corners
-    ctx.fillStyle = '#121418';
-    [[-h - 5, -h * 0.72], [h - 4, -h * 0.72], [-h - 5, h * 0.3], [h - 4, h * 0.3]].forEach(function (w) { A.rr(ctx, w[0], w[1], 9, s * 0.3, 3); ctx.fill(); });
-    ctx.strokeStyle = '#3a3f4a'; ctx.lineWidth = 1.5;
-    [[-h - 5, -h * 0.72], [h - 4, -h * 0.72], [-h - 5, h * 0.3], [h - 4, h * 0.3]].forEach(function (w) {
-      for (var r = 4; r < s * 0.3; r += 6) { ctx.beginPath(); ctx.moveTo(w[0] + 1, w[1] + r + ((t * 40) % 6)); ctx.lineTo(w[0] + 8, w[1] + r - 3 + ((t * 40) % 6)); ctx.stroke(); }
+    // Soft shadow under the whole robot
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = s * 0.22; ctx.shadowOffsetX = s * 0.05; ctx.shadowOffsetY = s * 0.09;
+    ctx.fillStyle = '#000'; A.rr(ctx, -h - 3, -h * 0.9, s + 6, s * 0.98, 8); ctx.fill(); ctx.restore();
+    // Mecanum wheels at the corners: rubber cylinder shading, rollers that turn the way the robot drives
+    // (seen from above, the top of a wheel moves toward the front), and a metal hub.
+    var ww = Math.max(7, s * 0.13), wl = s * 0.32, roll = (t * 40) % 6;
+    [[-h - ww * 0.55, -h * 0.74, -1], [h - ww * 0.45, -h * 0.74, 1], [-h - ww * 0.55, h * 0.28, -1], [h - ww * 0.45, h * 0.28, 1]].forEach(function (w) {
+      var wg = ctx.createLinearGradient(w[0], 0, w[0] + ww, 0);
+      wg.addColorStop(0, '#0a0b0d'); wg.addColorStop(0.45, '#3a3e46'); wg.addColorStop(1, '#0a0b0d');
+      ctx.fillStyle = wg; A.rr(ctx, w[0], w[1], ww, wl, ww * 0.35); ctx.fill();
+      ctx.save(); A.rr(ctx, w[0], w[1], ww, wl, ww * 0.35); ctx.clip();
+      ctx.strokeStyle = 'rgba(160,168,182,.55)'; ctx.lineWidth = Math.max(1, s * 0.022);
+      for (var r = -6; r < wl + 6; r += 6) { var ry = w[1] + r - roll; ctx.beginPath(); ctx.moveTo(w[0], ry + (w[2] > 0 ? 3 : 0)); ctx.lineTo(w[0] + ww, ry + (w[2] > 0 ? 0 : 3)); ctx.stroke(); }
+      ctx.restore();
+      ctx.fillStyle = '#c9ced8'; ctx.fillRect(w[0] + ww * 0.3, w[1] + wl / 2 - 2, ww * 0.4, 4);
     });
-    // Black base plate
-    ctx.fillStyle = '#1c1e23'; A.rr(ctx, -h, -h * 0.82, s, s * 0.91, 6); ctx.fill();
+    // Black base plate with a little sheen
+    var bp = ctx.createLinearGradient(-h, -h, h, h); bp.addColorStop(0, '#2a2d34'); bp.addColorStop(1, '#141519');
+    ctx.fillStyle = bp; A.rr(ctx, -h, -h * 0.82, s, s * 0.91, 6); ctx.fill();
     if (P >= 3) {
     // White 3D-printed transfer down the middle
     ctx.fillStyle = '#e9e5dc'; A.rr(ctx, -h * 0.42, -h * 0.5, s * 0.42, s * 0.62, 5); ctx.fill();
@@ -167,6 +176,14 @@
     channel(-h, -h * 0.82, cw, s * 0.91); channel(h - cw, -h * 0.82, cw, s * 0.91);
     channel(-h, h * 0.92 - cw, s, cw);
     channel(-h - 4, -h * 0.5, s + 8, cw * 0.9);
+    // Crisp dark outline so the robot reads clearly on the gray field
+    ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = Math.max(1, s * 0.02); A.rr(ctx, -h, -h * 0.82, s, s * 0.91, 6); ctx.stroke();
+    if (P >= 5) { // Orange team-number plate on the back
+      var pw = s * 0.62, ph = Math.max(8, s * 0.17), py = h * 0.9;
+      ctx.fillStyle = '#ff6a1f'; A.rr(ctx, -pw / 2, py - ph / 2, pw, ph, ph * 0.25); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 1; ctx.stroke();
+      if (s >= 34) { ctx.fillStyle = '#fff'; ctx.font = '800 ' + Math.round(ph * 0.78) + 'px "Space Grotesk", Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('32734', 0, py + ph * 0.05); }
+    }
     if (P >= 2) {
     // Intake across the front: black roller with spinning gecko-wheel teeth
     ctx.fillStyle = '#0d0e11'; A.rr(ctx, -h - 2, -h * 1.02, s + 4, s * 0.16, 4); ctx.fill();
@@ -183,6 +200,44 @@
       ctx.fillStyle = 'rgba(155,231,255,' + (0.25 + 0.2 * Math.sin(t * 3)) + ')'; ctx.beginPath(); ctx.moveTo(-s * 0.04, -h * 0.8); ctx.lineTo(s * 0.04, -h * 0.8); ctx.lineTo(s * 0.16, -h * 1.25); ctx.lineTo(-s * 0.16, -h * 1.25); ctx.closePath(); ctx.fill();
     }
     ctx.restore();
+  };
+
+  // ---------- The Phoenix, side view, with thrusters ----------
+  A.phoenixSide = function (ctx, x, y, tilt, thrust, t, shield) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(1.25, 1.25);
+    var w = 74, h = 40;
+    // Thruster nozzles and flames
+    [-20, 18].forEach(function (nx) {
+      ctx.fillStyle = '#3a3f4a'; ctx.beginPath(); ctx.moveTo(nx - 7, h / 2 - 2); ctx.lineTo(nx + 7, h / 2 - 2); ctx.lineTo(nx + 10, h / 2 + 10); ctx.lineTo(nx - 10, h / 2 + 10); ctx.closePath(); ctx.fill();
+      var len = 10 + thrust * 46 + Math.random() * 8;
+      var fg = ctx.createLinearGradient(0, h / 2 + 10, 0, h / 2 + 10 + len);
+      fg.addColorStop(0, '#ffffff'); fg.addColorStop(0.2, '#9be7ff'); fg.addColorStop(0.5, '#ffb020'); fg.addColorStop(1, 'rgba(255,90,31,0)');
+      ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(nx - 8, h / 2 + 10); ctx.lineTo(nx + 8, h / 2 + 10); ctx.lineTo(nx + Math.random() * 3, h / 2 + 10 + len); ctx.closePath(); ctx.fill();
+    });
+    // Wheels
+    [-22, 22].forEach(function (wx) {
+      ctx.fillStyle = '#111317'; ctx.beginPath(); ctx.arc(wx, h / 2 - 4, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#4a4f5a'; ctx.lineWidth = 2;
+      for (var r = 0; r < 6; r++) { var a = r * Math.PI / 3 + t * 9; ctx.beginPath(); ctx.moveTo(wx + Math.cos(a) * 4, h / 2 - 4 + Math.sin(a) * 4); ctx.lineTo(wx + Math.cos(a) * 10, h / 2 - 4 + Math.sin(a) * 10); ctx.stroke(); }
+    });
+    // Silver channel frame with holes
+    var fg2 = ctx.createLinearGradient(0, -6, 0, 10); fg2.addColorStop(0, '#f1f4f8'); fg2.addColorStop(1, '#8e97a5');
+    ctx.fillStyle = fg2; A.rr(ctx, -w / 2, -2, w, 14, 3); ctx.fill();
+    ctx.fillStyle = 'rgba(30,34,42,.55)'; for (var hx = -w / 2 + 6; hx < w / 2 - 3; hx += 8) { ctx.beginPath(); ctx.arc(hx, 5, 1.6, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#ff6a1f'; A.rr(ctx, -16, -1, 34, 13, 3); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '800 10px "Space Grotesk", Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('32734', 1, 6);
+    // Black intake roller at the front (right), white printed transfer, black shooter box at the back
+    ctx.fillStyle = '#0d0e11'; ctx.beginPath(); ctx.arc(w / 2 - 2, 4, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2c2f36'; for (var k = 0; k < 6; k++) { var a2 = k * Math.PI / 3 + t * 12; ctx.beginPath(); ctx.arc(w / 2 - 2 + Math.cos(a2) * 8, 4 + Math.sin(a2) * 8, 2.6, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#e9e5dc'; A.rr(ctx, -4, -16, 26, 16, 4); ctx.fill();
+    ctx.fillStyle = '#0d0e11'; A.rr(ctx, -w / 2 + 4, -26, 30, 26, 5); ctx.fill();
+    A.pollen(ctx, -w / 2 + 19, -14, 7);
+    ctx.fillStyle = '#f2c21b'; A.rr(ctx, 24, -12, 10, 12, 2); ctx.fill();
+    ctx.fillStyle = '#3ddc6b'; ctx.beginPath(); ctx.arc(10, -20, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    if (shield) {
+      ctx.save(); ctx.shadowColor = '#4b9bff'; ctx.shadowBlur = 18; ctx.strokeStyle = 'rgba(155,231,255,' + (0.55 + 0.3 * Math.sin(t * 6)) + ')'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(x, y, 62, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
   };
 
   A.robotSide = function (ctx, x, y, w, tilt, flame) {
@@ -397,20 +452,27 @@
       }
     }
     ctx.rotate(o.face || 0);
-    ctx.fillStyle = 'rgba(0,0,0,.4)'; A.rr(ctx, -w / 2 + 5, -h / 2 + 8, w, h, 10); ctx.fill();
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = s * 0.2; ctx.shadowOffsetX = s * 0.04; ctx.shadowOffsetY = s * 0.08;
+    ctx.fillStyle = '#000'; A.rr(ctx, -w / 2 - 4, -h / 2, w + 8, h, 10); ctx.fill(); ctx.restore();
     if (wide) {
       [-w / 2 - 8, w / 2 - 6].forEach(function (tx) {
         ctx.fillStyle = '#111317'; A.rr(ctx, tx, -h / 2 + 2, 14, h - 4, 4); ctx.fill();
         ctx.strokeStyle = '#3a3e47'; ctx.lineWidth = 2;
-        for (var ty = -h / 2 + 6 + (t * 160) % 10; ty < h / 2 - 4; ty += 10) { ctx.beginPath(); ctx.moveTo(tx + 2, ty); ctx.lineTo(tx + 12, ty); ctx.stroke(); }
+        for (var ty = -h / 2 + 6 + (10 - (t * 160) % 10); ty < h / 2 - 4; ty += 10) { ctx.beginPath(); ctx.moveTo(tx + 2, ty); ctx.lineTo(tx + 12, ty); ctx.stroke(); }
       });
     } else {
-      ctx.fillStyle = '#111317';
-      [[-w / 2 - 6, -h * 0.42], [w / 2 - 4, -h * 0.42], [-w / 2 - 6, h * 0.12], [w / 2 - 4, h * 0.12]].forEach(function (p) { A.rr(ctx, p[0], p[1], 10, h * 0.3, 3); ctx.fill(); });
+      [[-w / 2 - 6, -h * 0.42], [w / 2 - 4, -h * 0.42], [-w / 2 - 6, h * 0.12], [w / 2 - 4, h * 0.12]].forEach(function (p) {
+        var wg = ctx.createLinearGradient(p[0], 0, p[0] + 10, 0); wg.addColorStop(0, '#0a0b0d'); wg.addColorStop(0.45, '#3a3e46'); wg.addColorStop(1, '#0a0b0d');
+        ctx.fillStyle = wg; A.rr(ctx, p[0], p[1], 10, h * 0.3, 3); ctx.fill();
+        ctx.save(); A.rr(ctx, p[0], p[1], 10, h * 0.3, 3); ctx.clip(); ctx.strokeStyle = 'rgba(160,168,182,.45)'; ctx.lineWidth = 1.2;
+        for (var r = -6; r < h * 0.3 + 6; r += 6) { var ry = p[1] + r - (t * 40) % 6; ctx.beginPath(); ctx.moveTo(p[0], ry); ctx.lineTo(p[0] + 10, ry + 3); ctx.stroke(); }
+        ctx.restore();
+      });
     }
     var cg = ctx.createLinearGradient(-w / 2, 0, w / 2, 0); cg.addColorStop(0, col[1]); cg.addColorStop(0.18, col[0]); cg.addColorStop(0.2, '#262a33'); cg.addColorStop(0.8, '#262a33'); cg.addColorStop(0.82, col[0]); cg.addColorStop(1, col[1]);
     ctx.fillStyle = cg; A.rr(ctx, -w / 2, -h / 2, w, h, 9); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1.5; A.rr(ctx, -w / 2 + 1, -h / 2 + 1, w - 2, h - 2, 8); ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 1.5; A.rr(ctx, -w / 2, -h / 2, w, h, 9); ctx.stroke();
     ctx.fillStyle = '#c9ced8'; A.rr(ctx, -w * 0.42, -h / 2 - 5, w * 0.84, 9, 3); ctx.fill();
     ctx.fillStyle = '#15171c'; A.rr(ctx, -w * 0.28, -h * 0.25, w * 0.56, h * 0.42, 5); ctx.fill();
     if (o.loaded) for (var b = 0; b < o.loaded; b++) A.pollen(ctx, -w * 0.16 + b * w * 0.16, -h * 0.05, h * 0.08);

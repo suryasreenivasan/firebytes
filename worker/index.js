@@ -13,6 +13,8 @@ import MEMBERS from '../public/data/members.json';
 // Website updates to tell the team about. Each one is emailed once (see notifyDue).
 import UPDATES from '../public/data/updates.json';
 
+const TAKEN_DOWN = ['2026-12-20-what-instagram-has-done-for-our-outreach'];
+
 // Today's date in Arizona, as YYYY-MM-DD.
 function azToday() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Phoenix' });
@@ -240,6 +242,18 @@ export class BlogStore extends DurableObject {
     // Website updates already emailed to the team (ids from public/data/updates.json).
     this.sql.exec('CREATE TABLE IF NOT EXISTS announced (id TEXT PRIMARY KEY)');
     this.seedBuiltIn();
+    this.removeTakenDown();
+  }
+
+  // Built-in posts that were taken off the blog (by their old address). Removed along with their photos and likes.
+  removeTakenDown() {
+    for (const key of TAKEN_DOWN) {
+      for (const r of this.sql.exec('SELECT id FROM posts WHERE legacy = ?', key).toArray()) {
+        this.sql.exec('DELETE FROM images WHERE post = ?', r.id);
+        this.sql.exec('DELETE FROM likes WHERE post = ?', r.id);
+        this.sql.exec('DELETE FROM posts WHERE id = ?', r.id);
+      }
+    }
   }
 
   // Emails the team (through Robolyst) about posts that are live now and haven't been announced yet,

@@ -147,7 +147,7 @@
       p.photos = p.photos || [];
       p.member = MEMBERS[p.member || p.memberId] || null;
       return p;
-    }).filter(function (p) { return !p.date || p.date <= TODAY; }).sort(function (a, b) { return (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0); });
+    }).filter(function (p) { return !p.date || p.date <= TODAY; }).sort(function (a, b) { return (b.likes || 0) - (a.likes || 0) || (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0); });
     statusEl.hidden = true;
     var want = new URLSearchParams(location.search).get('post');
     var match = want && posts.filter(function (p) { return slug(p) === want; })[0];

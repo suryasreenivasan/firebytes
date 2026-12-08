@@ -1,5 +1,6 @@
 // Pollen Run: drive The Phoenix around the BIOBUZZ field collecting pollen. Every ball you carry trails behind you.
-// Don't hit the wall, the HIVE in the middle, your own trail, or the other team's robot.
+// Don't hit the wall, your own trail, or the other team's robot. The HIVE stands on four legs: you can drive under it,
+// but the legs (striped pads) are solid.
 // After a while a rival robot drives in, collects pollen and shoots it into the blue HIVE. Six shots tip the HIVE
 // and seven pollen spill out, then the rival leaves. NECTAR shows up next to the HIVE for bonus points.
 (function () {
@@ -15,6 +16,9 @@
   var RIVAL_FIRST = 8, RIVAL_AGAIN = 10, TIP_AT = 6, SPILL = 7;
   var fx = Arcade.fx(), bg = null;
 
+  // The HIVE's legs: solid cells at the ends of the pivot. Everything else under the HIVE is open.
+  var LEGS = [[HIVE.x0, HIVE.y0 + 1], [HIVE.x0, HIVE.y1 - 1], [HIVE.x1, HIVE.y0 + 1], [HIVE.x1, HIVE.y1 - 1]];
+  function inLeg(x, y) { return LEGS.some(function (l) { return l[0] === x && l[1] === y; }); }
   function inHive(x, y) { return x >= HIVE.x0 && x <= HIVE.x1 && y >= HIVE.y0 && y <= HIVE.y1; }
   function inField(x, y) { return x >= 0 && y >= 0 && x < N && y < N; }
   function cx(c) { return FX + c * T + T / 2; }
@@ -128,7 +132,12 @@
       if (s.p >= 1) {
         d.shots.splice(i, 1); d.hive.blue++;
         fx.burst(s.x1, s.y1, '#4b9bff', 10, 110);
-        if (d.hive.blue >= TIP_AT && !d.hive.tipping) { d.hive.tipping = true; d.hive.tipT = 0; d.hive.from = d.hive.tip; fx.pop(HR.x + HR.w / 2, HR.y - 10, 'HIVE TIPPED!', '#4b9bff'); }
+        d.hive.wobble = 0.35;
+        if (d.hive.blue >= TIP_AT && !d.hive.tipping) {
+          d.hive.tipping = true; d.hive.tipT = 0; d.hive.from = d.hive.tip; d.hive.wobble = 1.2; d.crash = performance.now();
+          fx.pop(HR.x + HR.w / 2, HR.y - 10, 'HIVE TIPPED!', '#4b9bff');
+          LEGS.forEach(function (l) { fx.burst(cx(l[0]), cy(l[1]) + T * 0.4, '#c9b48a', 12, 120); });
+        }
       }
     }
     if (d.hive.tipping) {
@@ -147,6 +156,8 @@
         if (d.rival && d.rival.state !== 'shoot' && d.rival.state !== 'exit') d.rival.state = 'leave';
       }
     }
+    d.hive.wobble = Math.max(0, (d.hive.wobble || 0) - dt);
+    if (d.hive.tipping && Math.random() < dt * 30) fx.burst(HR.x + HR.w * (0.55 + Math.random() * 0.4), HR.y + HR.h * Math.random(), '#4b9bff', 2, 90);
     d.extra.forEach(function (p) { if (p.fly) { p.fly = Math.max(0, p.fly - dt); } });
   }
 
@@ -164,7 +175,7 @@
 
   Arcade.game({
     key: 'pollen-run', width: W, height: H,
-    title: 'Pollen Run', intro: 'Drive The Phoenix around the BIOBUZZ field and collect pollen. Every ball you pick up trails behind the robot. After a while another team drives in to score in the hive. Stay out of their way: six of their shots tip the hive and spill pollen everywhere. Hit the wall, the hive, their robot or your own trail and the match is over.',
+    title: 'Pollen Run', intro: 'Drive The Phoenix around the BIOBUZZ field and collect pollen. Every ball you pick up trails behind the robot. After a while another team drives in to score in the hive. Stay out of their way: six of their shots tip the hive and spill pollen everywhere. You can drive under the hive, but not through its striped legs. Hit the wall, a leg, their robot or your own trail and the match is over.',
     start: function (g) {
       var body = [{ x: 4, y: 14 }, { x: 3, y: 14 }, { x: 2, y: 14 }];
       g.data = {
@@ -196,7 +207,7 @@
         var h = d.body[0], v = DIRS[d.dir], n = { x: h.x + v[0], y: h.y + v[1] };
         var end = function (title) { d.crash = performance.now(); d.step = 0; fx.burst(cx(h.x), cy(h.y), '#ffb020', 26, 220); g.end(title, 'You collected ' + g.score + ' points of pollen.'); };
         if (!inField(n.x, n.y)) return end('Hit the wall!');
-        if (inHive(n.x, n.y)) return end('Bumped the hive!');
+        if (inLeg(n.x, n.y)) return end('Hit a hive leg!');
         if (d.rival && d.rival.state !== 'exit' && (same(n, d.rival.cell) || (d.rival.moving && same(n, d.rival.prev)))) return end('Crashed into team ' + d.rival.num + '!');
         for (var i = 0; i < d.body.length - 1; i++) if (same(d.body[i], n)) return end('Tangled up!');
         var old = d.body.map(function (c) { return { x: c.x, y: c.y }; });
@@ -233,7 +244,30 @@
       if (d.crash && now - d.crash < 350) { var k = 1 - (now - d.crash) / 350; ctx.translate((Math.random() - 0.5) * 12 * k, (Math.random() - 0.5) * 12 * k); }
       ctx.drawImage(bg, 0, 0, W, H);
       var hive = d.hive || { blue: 0, tip: 0 };
-      Arcade.hive(ctx, HR.x, HR.y, HR.w, HR.h, t, { fill: { red: 0, blue: hive.blue / TIP_AT }, tip: { blue: hive.tip } });
+      function drawHive() {
+        // See-through while any part of you is underneath, so you can still steer
+        var under = d.body && d.body.some(function (c) { return inHive(c.x, c.y); });
+        d.hiveAlpha = (d.hiveAlpha == null ? 1 : d.hiveAlpha) + ((under ? 0.3 : 1) - (d.hiveAlpha == null ? 1 : d.hiveAlpha)) * 0.2;
+        var wob = hive.wobble || 0, sh = Math.min(1, wob) * (hive.tipping ? 5 : 2.5);
+        ctx.save();
+        if (wob) { ctx.translate(HR.x + HR.w / 2, HR.y + HR.h); ctx.rotate(Math.sin(t * 38) * 0.012 * Math.min(1, wob)); ctx.translate(-(HR.x + HR.w / 2), -(HR.y + HR.h)); ctx.translate(Math.sin(t * 47) * sh, Math.cos(t * 41) * sh * 0.5); }
+        ctx.globalAlpha = d.hiveAlpha;
+        Arcade.hive(ctx, HR.x, HR.y, HR.w, HR.h, t, { fill: { red: 0, blue: hive.blue / TIP_AT }, tip: { blue: hive.tip } });
+        ctx.restore();
+        // The legs: solid, with hazard stripes so you can see where not to drive
+        LEGS.forEach(function (l) {
+          var lx = FX + l[0] * T + 5, ly = FY + l[1] * T + 5, ls = T - 10;
+          ctx.save(); Arcade.rr(ctx, lx, ly, ls, ls, 5); ctx.clip();
+          ctx.fillStyle = '#16181d'; ctx.fillRect(lx, ly, ls, ls);
+          ctx.fillStyle = '#ffcc00'; for (var k = -ls; k < ls * 2; k += 10) { ctx.beginPath(); ctx.moveTo(lx + k, ly); ctx.lineTo(lx + k + 5, ly); ctx.lineTo(lx + k + 5 - ls, ly + ls); ctx.lineTo(lx + k - ls, ly + ls); ctx.fill(); }
+          ctx.restore();
+          var pg = ctx.createLinearGradient(lx + ls * 0.25, 0, lx + ls * 0.75, 0); pg.addColorStop(0, '#eef1f5'); pg.addColorStop(1, '#7d8696');
+          ctx.fillStyle = pg; Arcade.rr(ctx, lx + ls * 0.25, ly + ls * 0.25, ls * 0.5, ls * 0.5, 3); ctx.fill();
+          ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.5; Arcade.rr(ctx, lx, ly, ls, ls, 5); ctx.stroke();
+        });
+      }
+      // Shadow the HIVE casts on the floor (drawn under the robots)
+      ctx.fillStyle = 'rgba(0,0,0,.32)'; Arcade.rr(ctx, HR.x + 6, HR.y + 10, HR.w, HR.h, 16); ctx.fill();
       var u = T * 3, fr = u * 0.2;
       [[FX + 2 * u, FY - WALL * 0.2], [FX + N * T + WALL * 0.2, FY + 2 * u], [FX + 4 * u, FY + N * T + WALL * 0.2], [FX - WALL * 0.2, FY + 4 * u]].forEach(function (p) { Arcade.flower(ctx, p[0], p[1], fr, t); });
 
@@ -241,7 +275,7 @@
         Arcade.phoenix(ctx, cx(5), cy(14), T * 1.32, Math.PI / 2, t);
         Arcade.pollen(ctx, cx(9), cy(14), T * 0.46, true, t);
         Arcade.teamBot(ctx, cx(15), cy(5), { kind: 'normal', color: 'blue', num: '1107', face: -Math.PI / 2 }, t, T * 1.3);
-        ctx.restore(); fx.draw(ctx); return;
+        drawHive(); ctx.restore(); fx.draw(ctx); return;
       }
       var f = g.running ? ease(d.step) : 1;
       var bob = 1 + 0.08 * Math.sin(t * 5);
@@ -279,15 +313,16 @@
         Arcade.teamBot(ctx, rx, ry, { kind: 'normal', color: 'blue', num: r.num, face: r.face, loaded: r.carry }, t, T * 1.3);
         ctx.globalAlpha = 1;
       }
+      var h0 = d.prev[0] || d.body[0], h1 = d.body[0];
+      var hx = cx(h0.x) + (cx(h1.x) - cx(h0.x)) * f, hy = cy(h0.y) + (cy(h1.y) - cy(h0.y)) * f;
+      var ang = lerpAngle(angleOf(DIRS[d.prevDir]), angleOf(DIRS[d.dir]), ease(f * 2));
+      Arcade.phoenix(ctx, hx, hy, T * 1.32, ang, d.roll / 6);
+      drawHive();
       // Shots flying into the HIVE
       (d.shots || []).forEach(function (s) {
         var x = s.x0 + (s.x1 - s.x0) * s.p, y = s.y0 + (s.y1 - s.y0) * s.p - Math.sin(Math.PI * s.p) * 60;
         Arcade.pollen(ctx, x, y, T * 0.36 * (1 + 0.6 * Math.sin(Math.PI * s.p)), false, s.p * 12);
       });
-      var h0 = d.prev[0] || d.body[0], h1 = d.body[0];
-      var hx = cx(h0.x) + (cx(h1.x) - cx(h0.x)) * f, hy = cy(h0.y) + (cy(h1.y) - cy(h0.y)) * f;
-      var ang = lerpAngle(angleOf(DIRS[d.prevDir]), angleOf(DIRS[d.dir]), ease(f * 2));
-      Arcade.phoenix(ctx, hx, hy, T * 1.32, ang, d.roll / 6);
       ctx.restore();
       if (d.flash) { ctx.fillStyle = 'rgba(255,255,255,' + d.flash * 0.35 + ')'; ctx.fillRect(0, 0, W, H); }
       fx.draw(ctx);

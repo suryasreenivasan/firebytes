@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#050914">
+<title>Robotics Krillion | Firebytes Games</title>
+<meta name="description" content="Seven robotics questions, 25 seconds each. The weirder your answer, the more it scores.">
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+/* Krillion look: VT323, hazy sky over a dark abyss, notched pixel frames, HUD pods, floating question card, docked answer bar, reveal written on the water */
+:root{--abyss:#050914;--panel:#101d33;--foam:#e8f1ff;--drift:#7d93b8;--cyan:#4de3ff;--pink:#ff5d8f;--amber:#ffd166;--orange:#ff9f43;--border:#60779f;--hair:#7d93b838;
+--notch:polygon(0 6px,3px 6px,3px 3px,6px 3px,6px 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 3px) calc(100% - 6px),calc(100% - 3px) calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 6px),0 calc(100% - 6px))}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{font-family:'VT323',ui-monospace,monospace;font-size:18px;letter-spacing:.63px;background:var(--abyss);color:var(--foam);overflow:hidden}
+canvas{image-rendering:pixelated}
+.pf{position:relative;isolation:isolate;clip-path:var(--notch);background:var(--pfb,#22314f)}
+.pf::before{content:'';position:absolute;inset:2px;clip-path:var(--notch);background:var(--pfbg,rgba(13,24,44,.94));z-index:-1}
+.btn{font-family:inherit;letter-spacing:3px;text-transform:uppercase;color:var(--foam);cursor:pointer;border:0;background:none}
+.btn:active{transform:translateY(2px)}
+.wordmark{font-weight:400;line-height:.9;letter-spacing:6px;text-shadow:-4px 3px 0 #ff5d8f,4px -3px 0 rgba(23,154,190,.9),0 3px 0 rgba(255,255,255,.55)}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+
+<!-- World -->
+<style>
+#world{position:fixed;inset:0;width:100vw;height:100vh;z-index:0}
+.scan{position:fixed;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 3px)}
+#notes{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.note{position:absolute;right:16px;top:0;font-size:14px;letter-spacing:1.5px;color:var(--drift);background:rgba(2,6,14,.55);padding:1px 8px;white-space:nowrap;will-change:transform}
+.note.major{color:#cfe6ff;letter-spacing:3px;text-transform:uppercase;border-left:2px solid var(--cyan);text-shadow:0 2px 0 #0009,0 0 12px rgba(77,227,255,.3)}
+#sub{position:fixed;left:80%;top:64%;z-index:2;filter:drop-shadow(0 0 10px rgba(255,209,102,.45));animation:bob 1.6s steps(2) infinite;pointer-events:none}
+#sub canvas{display:block}
+#sub::before{content:'';position:absolute;right:62px;top:20px;width:170px;height:110px;background:linear-gradient(250deg,rgba(255,232,160,.38),rgba(255,232,160,0) 75%);clip-path:polygon(100% 0,100% 28%,0 100%,0 18%);opacity:0;transition:opacity 1.2s}
+#sub.lamp::before{opacity:1}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+</style>
+<canvas id="world"></canvas>
+<div class="scan"></div>
+<div id="notes"></div>
+<div id="sub" class="hide"></div>
+
+<!-- Start screen -->
+<style>
+#start{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:20px;text-align:center}
+#start .wordmark{font-size:clamp(76px,19vw,124px);color:#0d2942;margin-top:-6vh}
+#startBtn{width:min(480px,92vw);font-size:clamp(22px,6vw,30px);letter-spacing:4px;padding:18px 10px;background:#101d33;box-shadow:0 0 0 3px var(--abyss),0 0 0 6px var(--cyan),0 6px 0 6px #10324a,0 0 28px 0 rgba(77,227,255,.34)}
+</style>
+<section id="start">
+  <h1 class="wordmark">KRILLION</h1>
+  <button class="btn" id="startBtn">▼ START DESCEND ▼</button>
+</section>
+
+<!-- HUD -->
+<style>
+#hud{position:fixed;top:8px;left:50%;transform:translateX(-50%);width:min(560px,96vw);z-index:8;display:flex;justify-content:space-between;align-items:flex-start}
+.pod{--pfb:#3a4d70;--pfbg:rgba(10,20,38,.92);min-width:74px;padding:6px 10px 5px}
+.pod small{display:block;font-size:10px;letter-spacing:2.4px;color:var(--drift);text-transform:uppercase}
+.pod b{display:block;font-weight:400;font-size:25px;line-height:1;color:var(--cyan);text-shadow:0 0 12px rgba(77,227,255,.55)}
+.pod.right{text-align:right}.pod.right b{color:var(--pink);text-shadow:0 0 12px rgba(255,93,143,.5)}
+.prog{text-align:center;padding-top:4px}
+.prog .sq{display:flex;gap:3px;justify-content:center}
+.prog i{width:11px;height:11px;background:#152340;box-shadow:inset 0 0 0 1px #2c3e60}
+.prog i.done{background:var(--amber);box-shadow:inset 0 0 0 1px #8a6a1d}
+.prog i.cur{background:var(--pink);box-shadow:0 0 0 2px #050914,0 0 0 3px var(--pink),0 0 8px var(--pink)}
+.prog small{display:block;margin-top:4px;font-size:10px;letter-spacing:2.6px;color:var(--drift)}
+</style>
+<header id="hud" class="hide">
+  <div class="pod pf"><small>Depth</small><b id="hDepth">0m</b></div>
+  <div class="prog"><div class="sq" id="prog"></div><small id="hSig">SIGNAL 1/7</small></div>
+  <div class="pod pf right"><small>Echoes</small><b id="hScore">0</b></div>
+</header>
+
+<!-- Question card -->
+<style>
+#prompt{position:fixed;top:clamp(82px,15vh,120px);left:50%;transform:translateX(-50%);width:min(480px,92vw);z-index:7;--pfb:#2a3a58;--pfbg:rgba(16,29,51,.95);padding:22px 26px 20px;filter:drop-shadow(0 0 0 rgba(77,227,255,.34)) drop-shadow(0 10px 30px rgba(0,0,0,.6))}
+#prompt .round{font-size:13px;letter-spacing:3.2px;color:var(--pink);text-transform:uppercase;margin-bottom:10px}
+#prompt .text{font-size:clamp(28px,7vw,36px);line-height:1.08;letter-spacing:1px;color:#fff;margin-bottom:12px}
+#prompt .hint{font-size:13px;letter-spacing:2px;line-height:1.6;color:var(--drift);text-transform:uppercase}
+#prompt.in{animation:cardin .42s cubic-bezier(.22,1,.36,1)}
+@keyframes cardin{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}
+#prompt .sweep{position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 34%,rgba(77,227,255,.16) 47%,rgba(232,241,255,.28) 50%,rgba(77,227,255,.16) 53%,transparent 66%);background-size:300% 100%;background-position:150% 0;opacity:0}
+#prompt.in .sweep{animation:sweep 1s ease-out .15s}
+@keyframes sweep{0%{opacity:1;background-position:150% 0}100%{opacity:1;background-position:-50% 0}}
+</style>
+<section id="prompt" class="pf hide">
+  <div class="sweep"></div>
+  <div class="round" id="qRound">SIGNAL 1 / 7</div>
+  <div class="text" id="qText"></div>
+  <div class="hint" id="qHint"></div>
+</section>
+
+<!-- Answer dock + reject note -->
+<style>
+#dock{position:fixed;bottom:clamp(28px,7vh,58px);left:50%;transform:translateX(-50%);width:min(480px,94vw);z-index:7;display:grid;grid-template-columns:56px 1fr auto;gap:10px;align-items:center}
+.ring{position:relative;width:52px;height:52px;border-radius:50%;background:conic-gradient(var(--rc,var(--cyan)) calc(var(--p,1)*1turn),#16253f 0);display:grid;place-items:center;box-shadow:0 0 14px rgba(77,227,255,.25)}
+.ring::before{content:'';position:absolute;inset:3px;border-radius:50%;background:radial-gradient(circle,#0e1c33,#081223)}
+.ring::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:1px solid rgba(77,227,255,.25)}
+.ring b{position:relative;font-weight:400;font-size:24px;color:var(--rc,var(--cyan));text-shadow:0 0 10px currentColor}
+.ring.danger b{animation:blink .4s steps(1) infinite}
+@keyframes blink{50%{opacity:.35}}
+.field{position:relative}
+.field input{width:100%;font-family:inherit;font-size:24px;letter-spacing:1px;color:var(--foam);background:rgba(5,12,26,.92);border:2px solid var(--cyan);padding:9px 12px 7px;outline:none;box-shadow:0 0 16px rgba(77,227,255,.18)}
+.field input::placeholder{color:#7d93b8aa}
+.field .bar{position:absolute;left:0;bottom:-8px;height:3px;background:var(--rc,var(--cyan));box-shadow:0 0 6px var(--rc,var(--cyan));width:100%}
+.field.shake{animation:nope .3s steps(4)}
+@keyframes nope{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#sendBtn{--pfb:#ff5d8f;--pfbg:#ff5d8f;font-size:22px;letter-spacing:1px;text-transform:none;color:#2a0614;padding:10px 16px 8px}
+#reject{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(clamp(28px,7vh,58px) + 74px);width:min(370px,86vw);z-index:7;border:1px solid var(--orange);background:rgba(20,12,4,.88);color:var(--orange);font-size:16px;letter-spacing:1.2px;line-height:1.5;text-align:center;padding:8px 12px}
+#reject button{font-family:inherit;font-size:15px;letter-spacing:2px;color:#ffd9b0;background:none;border:0;border-bottom:1px solid #ffd9b0;cursor:pointer;margin-left:6px;text-transform:uppercase}
+#reject.pop{animation:rj .25s steps(3)}
+@keyframes rj{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+</style>
+<div id="reject" class="hide"><span id="rjText"></span> <button id="skipBtn">Skip · 0 points</button></div>
+<div id="dock" class="hide">
+  <div class="ring" id="ring"><b id="tNum">25</b></div>
+  <div class="field" id="field"><input id="ans" type="text" placeholder="Transmit an answer…" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="48"><div class="bar" id="tBar"></div></div>
+  <button class="btn pf" id="sendBtn">Send</button>
+</div>
+
+<!-- Reveal: tier flood, dim, rays, orb, text on the water, next button, particles, flash -->
+<style>
+.flood{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .6s;background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--tc,#4de3ff) 34%,transparent),transparent 62%)}
+.flood.on{opacity:.55}
+.dim{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .7s;background:#000}
+.rays{position:fixed;left:50%;top:38%;width:180vmax;height:180vmax;z-index:5;pointer-events:none;opacity:0;transform:translate(-50%,-50%);transition:opacity .5s;
+background:repeating-conic-gradient(from 0deg,rgba(255,209,102,.26) 0deg 6deg,rgba(255,209,102,0) 6deg 16deg);
+-webkit-mask:radial-gradient(circle,#000 0,rgba(0,0,0,.55) 16%,transparent 46%);mask:radial-gradient(circle,#000 0,rgba(0,0,0,.55) 16%,transparent 46%)}
+.rays.on{opacity:1;animation:spin 16s linear infinite}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.orb{position:fixed;left:50%;top:38%;width:14px;height:14px;z-index:9;background:#fff4cc;transform:translate(-50%,-50%) scale(0);box-shadow:0 0 0 4px var(--amber),0 0 0 8px #ff9f43,0 0 48px 18px rgba(255,209,102,.6);pointer-events:none}
+.orb.on{animation:orb .75s steps(8) forwards}
+@keyframes orb{0%{transform:translate(-50%,-50%) scale(0)}35%{transform:translate(-50%,-50%) scale(1.5)}55%{transform:translate(-50%,-50%) scale(.9)}100%{transform:translate(-50%,-50%) scale(2.6);opacity:0}}
+#feedback{position:fixed;left:50%;top:clamp(110px,22vh,170px);transform:translateX(-50%);width:min(560px,94vw);z-index:10;text-align:center;pointer-events:none}
+#feedback .icon{height:64px;display:flex;justify-content:center;align-items:flex-end;margin-bottom:22px}
+#feedback .icon .sp{position:relative;animation:bob 1.2s steps(2) infinite;filter:drop-shadow(0 0 10px var(--tc))}
+#feedback canvas{display:block}
+#feedback .kick{font-size:16px;letter-spacing:6px;color:var(--tc);height:18px}
+#feedback .tier{font-size:clamp(44px,12vw,60px);line-height:1;letter-spacing:8px;color:var(--tc);text-shadow:0 0 18px color-mix(in srgb,var(--tc) 60%,transparent);white-space:nowrap}
+#feedback .tier span{display:inline-block;opacity:0;animation:drop .28s steps(3) forwards}
+@keyframes drop{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:none}}
+#feedback .ans{font-size:24px;margin-top:14px;color:#fff;word-break:break-word}
+#feedback .pts{font-size:26px;margin-top:8px;color:#fff}
+#feedback .quip{font-size:14px;letter-spacing:2px;color:var(--drift);margin-top:14px}
+#feedback.show{animation:fin .4s ease-out}
+@keyframes fin{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+#feedback.krill .tier{font-size:clamp(46px,13vw,72px);color:var(--amber);text-shadow:-4px 3px 0 #ff5d8f,4px -3px 0 rgba(23,154,190,.9),0 0 26px rgba(255,209,102,.6)}
+#feedback.krill .tier span{animation:drop .28s steps(3) forwards,glint 1.2s steps(2) infinite}
+@keyframes glint{0%,100%{color:#ffd166}50%{color:#fff6d6}}
+.shine{position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.9) 48%,transparent 60%);background-size:300% 100%;-webkit-mask-size:100% 100%;mask-size:100% 100%;animation:shn 1.8s steps(12) infinite}
+@keyframes shn{from{background-position:150% 0}to{background-position:-50% 0}}
+#nextBtn{position:fixed;left:50%;bottom:clamp(24px,6vh,50px);transform:translateX(-50%);z-index:10;font-size:22px;letter-spacing:3px;padding:10px 22px 8px;border:2px solid #cfdcef;border-left-width:0;border-right-width:0;background:rgba(10,20,38,.6)}
+#nextBtn::before,#nextBtn::after{content:'';position:absolute;top:-6px;bottom:-6px;width:2px;background:#cfdcef}
+#nextBtn::before{left:-8px}#nextBtn::after{right:-8px}
+#nextBtn:hover{background:rgba(77,227,255,.12)}
+.flash{position:fixed;inset:0;z-index:30;background:#fff7dc;opacity:0;pointer-events:none}
+.flash.on{animation:flash .7s steps(6) forwards}
+@keyframes flash{0%{opacity:.95}100%{opacity:0}}
+#fx{position:fixed;inset:0;width:100vw;height:100vh;z-index:12;pointer-events:none}
+.shake{animation:shk .45s steps(6)}
+@keyframes shk{0%,100%{translate:0 0}20%{translate:-5px 3px}40%{translate:5px -3px}60%{translate:-4px -2px}80%{translate:4px 2px}}
+</style>
+<div class="flood" id="flood"></div>
+<div class="dim" id="dim"></div>
+<div class="rays" id="rays"></div>
+<div class="orb" id="orb"></div>
+<section id="feedback" class="hide">
+  <div class="icon" id="fbIcon"></div>
+  <div class="kick" id="fbKick"></div>
+  <div class="tier" id="fbTier"></div>
+  <div class="ans" id="fbAns"></div>
+  <div class="pts" id="fbPts"></div>
+  <div class="quip" id="fbQuip"></div>
+</section>
+<button class="btn hide" id="nextBtn">NEXT SIGNAL</button>
+<canvas id="fx"></canvas>
+<div class="flash" id="flash"></div>
+
+<!-- Results -->
+<style>
+#results{position:fixed;inset:0;z-index:15;overflow-y:auto;background:linear-gradient(rgba(5,9,20,.55),rgba(5,9,20,.88) 40%);padding:18px 14px 40px}
+.r-wrap{width:min(680px,100%);margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.r-wrap .wordmark{font-size:44px;color:var(--foam);text-align:center;letter-spacing:4px;text-shadow:-2px 2px 0 #ff5d8f,2px -2px 0 rgba(23,154,190,.9)}
+.r-hero{--pfb:#22314f;--pfbg:rgba(13,24,44,.96);padding:20px 26px 24px;overflow:hidden}
+.r-hero .wm{position:absolute;right:-20px;bottom:6px;font-size:120px;letter-spacing:6px;color:rgba(255,93,143,.07);pointer-events:none;white-space:nowrap}
+.r-tx{text-align:right;font-size:13px;letter-spacing:2.6px;color:var(--drift);text-transform:uppercase}
+.r-row{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:6px}
+.r-lbl{font-size:12px;letter-spacing:2.6px;color:var(--drift);text-transform:uppercase}
+.r-score{font-size:clamp(90px,22vw,146px);line-height:.82;color:#fff;text-shadow:0 0 24px rgba(232,241,255,.25)}
+.r-score small{font-size:28px;color:var(--drift);letter-spacing:1px;margin-left:8px}
+.r-depth{border-left:2px solid var(--pink);padding:6px 14px 4px}
+.r-depth strong{display:block;font-weight:400;font-size:40px;line-height:1;color:var(--cyan);margin:4px 0;text-shadow:0 0 12px rgba(77,227,255,.4)}
+.r-depth em{font-style:normal;font-size:12px;letter-spacing:1.6px;color:var(--drift);text-transform:uppercase}
+.r-panel{--pfb:#1f3050;--pfbg:rgba(10,20,38,.94);padding:16px 18px 18px}
+.r-panel h3{font-weight:400;font-size:14px;letter-spacing:3px;color:var(--cyan);text-transform:uppercase;margin-bottom:12px}
+.log{position:relative;height:230px;margin:34px 0 10px 44px}
+.log .ax{position:absolute;left:-44px;width:36px;text-align:right;font-size:12px;color:#3d4f6e;transform:translateY(-50%)}
+.log .gl{position:absolute;left:0;right:0;border-top:1px dashed #1c2a45}
+.log .surf{border-top:1px solid #4de3ff66}
+.log .col{position:absolute;top:0;width:0;display:flex;flex-direction:column;align-items:center}
+.log .col i{display:block;width:2px;background:linear-gradient(var(--cyan),var(--tc));box-shadow:0 0 6px var(--tc);height:0;transition:height 1.1s cubic-bezier(.34,.02,.2,1)}
+.log .col .ic{transform:translateY(-4px);filter:drop-shadow(0 0 6px var(--tc))}
+.log .col .x{font-size:20px;color:#3d4f6e;margin-top:-4px}
+.log .col .q{position:absolute;top:-22px;font-size:12px;color:#3d4f6e;letter-spacing:1px}
+.ans-row{display:flex;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid var(--hair)}
+.ans-row:last-child{border-bottom:0}
+.ans-row .ic{width:44px;display:flex;justify-content:center;flex-shrink:0}
+.ans-row .q{flex:1;min-width:0;font-size:13px;letter-spacing:1.4px;color:var(--drift);text-transform:uppercase;line-height:1.15}
+.ans-row .q b{display:block;font-weight:400;font-size:22px;letter-spacing:.6px;color:var(--foam);text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ans-row .t{font-size:14px;letter-spacing:2px;text-align:right;line-height:1.1}
+.ans-row .t b{display:block;font-weight:400;font-size:22px;letter-spacing:.6px}
+.r-btns{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:4px}
+.r-btns .btn{font-size:20px;padding:12px 18px;background:#101d33;box-shadow:0 0 0 3px var(--abyss),0 0 0 6px var(--rc,var(--cyan)),0 0 20px 0 color-mix(in srgb,var(--rc,var(--cyan)) 30%,transparent)}
+</style>
+<section id="results" class="hide">
+  <div class="r-wrap">
+    <div class="wordmark">KRILLION</div>
+    <div class="r-hero pf">
+      <div class="wm">KRILLION</div>
+      <div class="r-tx">Transmission · Robotics</div>
+      <div class="r-row">
+        <div><div class="r-lbl">Score</div><div class="r-score"><span id="rScore">0</span><small>/700</small></div></div>
+        <div class="r-depth"><div class="r-lbl">Depth</div><strong id="rDepth">0 m</strong><em id="rZone"></em></div>
+      </div>
+    </div>
+    <div class="r-panel pf"><h3>Dive log · deeper = rarer</h3><div class="log" id="log"></div></div>
+    <div class="r-panel pf"><h3>Your answers</h3><div id="rList"></div></div>
+    <div class="r-btns">
+      <button class="btn" id="copyBtn" style="--rc:var(--pink)">Copy results</button>
+      <button class="btn" id="againBtn">▼ Dive again</button>
+    </div>
+  </div>
+</section>
+
+<script>
+/* ---------- Pixel sprites (original art) ---------- */
+const SPR={
+ bot:{pal:{M:'#050914',H:'#ffd166',D:'#e0962e',S:'#fff4cc',G:'#1c2d4c',W:'#c9f6ff',B:'#4de3ff',A:'#7d93b8',L:'#ff5d8f',P:'#b7c6de',K:'#60779f'},map:[
+"........A...........",
+"........A...........",
+".......LLL..........",
+"....MMMMMMMMMM......",
+"...MSHHHHHHHHHM.....",
+"..MHHGGGGHHHHHHM....",
+"..MHGWWBGHHHHHHM.P..",
+"..MHGWBBGHHHHHHMPPP.",
+"..MHHGGGGHHHHHHM.P..",
+"..MDDDDDDDDDDDDM....",
+"...MDDDDDDDDDDM.....",
+"....MMMMMMMMMM......",
+".....K......K.......",
+"....KKK....KKK......"]},
+ plankton:{pal:{b:'#4b5d7e',B:'#c3d2ea'},map:[
+".b.....b..",
+"bBb...bBb.",
+".b..b..b..",
+"...bBb....",
+"....b...b.",
+".b.....bBb",
+"bBb.....b.",
+".b........"]},
+ tooclever:{pal:{t:'#b35d10',T:'#ff9f43',e:'#1a0d00'},map:[
+"...tTTt...",
+"..tTTTTt..",
+".TTeTTTt..",
+"TTT.tTTt..",
+"....tTTt..",
+"...tTTTt..",
+"...tTTTTt.",
+"....tTTTt.",
+".....tTTt.",
+"....tTt...",
+"...tt.....",
+"...t......"]},
+ schooler:{pal:{g:'#1a7f99',G:'#4de3ff',e:'#05121f'},map:[
+".ggg.g.........",
+"gGeGGg.........",
+"gGGGGg..ggg.g..",
+".ggg.g.gGeGGg..",
+".......gGGGGg..",
+"........ggg.g..",
+"..ggg.g........",
+".gGeGGg........",
+".gGGGGg........",
+"..ggg.g........"]},
+ rare:{pal:{p:'#a3162a',P:'#ff5252',L:'#ffe0e0'},map:[
+"...ppppp...",
+"..pPPPPPp..",
+".pPPLLPPPp.",
+".pPLLPPPPp.",
+"pPPPPPPPPPp",
+"ppppppppppp",
+".p.p.p.p.p.",
+".p.p..p.p..",
+"..p.p.p..p.",
+".p..p..p.p.",
+"..p...p..p.",
+".....p....."]},
+ deepcut:{pal:{o:'#3d2a8c',O:'#9d7bff',e:'#fff2b0',W:'#ffffff',Y:'#7ff7ff'},map:[
+"........YY......",
+".......YYYY.....",
+"........YY......",
+".........o......",
+"..........o.....",
+"......oooooo....",
+"o...ooOOOOOOoo..",
+"oo.oOOOOOOOeOOo.",
+"oOoOOOOOOOOOOOOo",
+"oOOOOOOOOOOoWoWo",
+"oOoOOOOOOOOWoWoo",
+"oo.oOOOOOOOOOOo.",
+"o...ooOOOOOOoo..",
+"......oooooo...."]},
+ krillion:{pal:{y:'#b07a0b',Y:'#ffd166',W:'#fff0b8',e:'#3a2500',s:'#fff8e0'},map:[
+"...............ss...",
+"..............s..s..",
+"y.......yyyyyyyy....",
+"yy....yyYYYYYYYYyy..",
+".yy.yyYYYYYYYYYYYYy.",
+"..yyYYYYYYYYYYYeYYYy",
+".yy.yYYYYYYYYYYYYYYy",
+"yy...yWWWWWWWWWWWYYy",
+"y.....yWWWWWWWWWWyy.",
+"........yyyyyyyyy..."]},
+ none:{pal:{G:'#60779f'},map:[
+".GGGG.",
+"G....G",
+"....G.",
+"...G..",
+"...G..",
+"......",
+"...G.."]},
+ fishA:{pal:{o:'#b8461a',O:'#ff8a4c',e:'#05121f',w:'#ffd0b0'},map:[
+"....ooo.....",
+"..ooOOOoo.oo",
+".oOeOwOOOooO",
+"oOOOOwOOOOOo",
+".oOOOwOOOooO",
+"..ooOOOoo.oo",
+"....ooo....."]},
+ fishB:{pal:{o:'#1a6f8f',O:'#4fb8d8',e:'#05121f',w:'#b8ecff'},map:[
+"...oo.....",
+".ooOOo..oo",
+"oOeOOOooOo",
+".ooOOwOOoO",
+"...oooo.oo"]}
+};
+SPR.miss={pal:{b:'#5f7fa8',B:'#cfe6ff',w:'#ffffff'},map:[
+"......bbb...",
+".....bBBwb..",
+".....bBBBb..",
+"......bbb...",
+"..bbb.......",
+".bBwBb..bb..",
+".bBBBb.bwBb.",
+"..bbb...bb..",
+"............",
+"....bb......",
+"...bwBb.....",
+"....bb......"]};
+function drawSprite(ctx,sp,x,y,s,over,flip){const w=Math.max(...sp.map.map(r=>r.length));for(let r=0;r<sp.map.length;r++){const row=sp.map[r];for(let c=0;c<row.length;c++){const ch=row[c];const col=(over&&over[ch])||sp.pal[ch];if(ch==='.'||!col)continue;ctx.fillStyle=col;ctx.fillRect(x+(flip?w-1-c:c)*s,y+r*s,s,s);}}}
+function spriteEl(name,scale,over){const sp=SPR[name];const w=Math.max(...sp.map.map(r=>r.length)),h=sp.map.length;const c=document.createElement('canvas');c.width=w;c.height=h;drawSprite(c.getContext('2d'),sp,0,0,1,over);c.style.width=w*scale+'px';c.style.height=h*scale+'px';return c;}
+
+/* ---------- Tiers ---------- */
+const TIERS=['plankton','tooclever','schooler','rare','deepcut','krillion'];
+const T={
+ plankton:{name:'PLANKTON',pts:10,col:'#8fa3c4',emoji:'⬜',quip:"Everyone's sonar picked that one up."},
+ tooclever:{name:'TOO CLEVER',pts:15,col:'#ff9f43',emoji:'🟧',quip:"Clever, but the crowd got there too."},
+ schooler:{name:'SCHOOLER',pts:30,col:'#4de3ff',emoji:'🟦',quip:"Swimming with a smaller crowd now."},
+ rare:{name:'RARE',pts:60,col:'#ff5252',emoji:'🟥',tint:'230,60,60',dim:.62,quip:"Few pings ever make it back from this far down."},
+ deepcut:{name:'DEEP CUT',pts:85,col:'#9d7bff',emoji:'🟪',tint:'110,80,240',dim:.74,quip:"Deep water. Hardly anyone answers down here."},
+ krillion:{name:'KRILLION',pts:100,col:'#ffd166',emoji:'🟨',tint:'255,200,80',dim:.86,quip:"One in a krillion. The whole ocean heard that."},
+ timeout:{name:'MISS',pts:0,col:'#9fb0c8',emoji:'⬛',quip:"No lock. The signal slipped away."},
+ skip:{name:'MISS',pts:0,col:'#9fb0c8',emoji:'⬛',quip:"Skipped. The robot holds its depth."}
+};
+const big=t=>t==='rare'||t==='deepcut'||t==='krillion';
+
+/* ---------- Questions (answers in each tier) ---------- */
+const QUESTIONS=[
+ {topic:"Campus",text:"Name a high school club at BASIS Phoenix",hint:"any club, team or activity at BASIS Phoenix counts, sports too.",a:{
+  plankton:["robotics", "robotics club", "student council", "stuco", "nhs", "national honor society", "njhs", "national junior honor society", "sports", "soccer", "basketball", "robotics team", "football", "baseball", "softball", "student government", "honor society"],
+  tooclever:["key club", "debate", "debate club", "model un", "mun", "model united nations", "chess", "chess club", "volleyball", "track", "cross country", "band", "orchestra", "choir", "golf", "wrestling", "lacrosse", "cheer", "cheerleading", "dance", "dance team", "esports", "e sports", "gaming club", "jazz band", "marching band"],
+  schooler:["math club", "science olympiad", "mock trial", "book club", "art club", "drama", "drama club", "theater", "theatre", "coding club", "computer science club", "programming club", "science club", "environmental club", "green club", "gardening club", "tennis", "swim", "swimming", "spelling bee", "stem", "stem club", "hiking club", "running club", "art", "film", "coding", "cs club", "math team", "math league", "ski club"],
+  rare:["firebytes robotics", "firebytes", "fire bytes robotics", "fire bytes", "firebyte robotics", "firebyte", "firebites robotics", "firebites", "fire bites", "quiz bowl", "speech and debate", "journalism", "newspaper", "yearbook", "film club", "anime club", "music club", "red cross", "creative writing", "literary magazine", "photography club", "spanish club", "french club", "latin club", "chinese club", "mandarin club", "history club", "chemistry club", "physics club", "biology club", "engineering club", "girls who code", "model congress", "forensics", "poetry club", "improv", "improv club", "a cappella", "acapella", "korean club", "japanese club", "german club", "asian culture club", "psychology club", "medical club", "pre med club", "sustainability club", "beekeeping club", "3d printing club", "drone club", "ai club", "machine learning club", "game development club", "game dev club", "music"],
+  deepcut:["academic decathlon", "cyberpatriot", "cyber patriot", "hosa", "deca", "fbla", "mathcounts", "investment club", "philosophy club", "mu alpha theta", "science bowl", "knowledge bowl", "astronomy club", "rocketry club", "model rocketry", "ethics bowl", "future problem solving", "odyssey of the mind", "destination imagination", "best buddies", "interact club", "hackathon club", "usaco", "usamo", "amc", "aime", "physics bowl", "chemistry olympiad", "biology olympiad", "usabo", "usnco", "brain bee", "model senate", "youth and government", "junior state of america", "jsa", "tsa", "technology student association", "nsbe", "shpe", "swe", "girls in stem"],
+  krillion:["origami club", "cooking club", "baking club", "rubiks cube club", "cubing club", "table tennis club", "ping pong club", "pokemon club", "dnd club", "dungeons and dragons", "juggling club", "knitting club", "crochet club", "magic the gathering", "chess boxing", "bonsai club", "puzzle club", "cardistry club", "paper airplane club", "rubber duck club", "sudoku club", "lego club", "board game club", "rock climbing club", "fencing", "fencing club", "archery club", "yo yo club", "kendama club", "speedcubing", "bird watching club", "birding club", "star wars club", "harry potter club", "tea club", "boba club", "ukulele club", "beatbox club", "escape room club", "trivia club"]}},
+ {topic:"Code",text:"Name a programming language used in robotics",hint:"text languages, block coding and robot-only languages all count.",a:{
+  plankton:["python", "c++", "cpp", "scratch", "block coding", "blocks", "python 3", "py", "c plus plus"],
+  tooclever:["java", "c", "javascript", "js", "arduino", "arduino c", "java script", "node", "nodejs", "node js", "arduino ide"],
+  schooler:["c#", "c sharp", "matlab", "swift", "ruby", "typescript", "ts", "go", "golang", "kotlin", "php", "processing", "visual basic", "vb", "vb net", "objective c", "lego mindstorms", "mindstorms", "ev3", "spike", "spike prime", "snap", "app inventor", "code org", "codeorg"],
+  rare:["rust", "lua", "labview", "ros", "ros2", "micropython", "circuitpython", "blockly", "makecode", "mblock", "ev3 classroom", "vexcode", "julia", "r", "ros 2", "robot operating system", "cuda", "wpilib", "pros", "robotmesh", "vex code", "vexcode v5", "vexcode iq", "ev3 python", "pybricks", "microbit", "micro bit"],
+  deepcut:["assembly", "assembly language", "verilog", "vhdl", "haskell", "simulink", "perl", "fortran", "cobol", "pascal", "basic", "scala", "erlang", "elixir", "dart", "ocaml", "nxt g", "nxc", "not quite c", "easyc", "pbasic", "picaxe basic", "arm assembly", "x86", "risc v", "mips", "modelica", "systemverilog", "chisel", "openscad", "octave", "racket", "f#", "f sharp", "groovy", "bash", "shell", "powershell"],
+  krillion:["ladder logic", "ladder diagram", "structured text", "ada", "forth", "lisp", "prolog", "karel", "robotc", "urscript", "krl", "kuka krl", "rapid", "abb rapid", "g code", "gcode", "logo", "turtle logo", "occam", "smalltalk", "apl", "befunge", "scheme", "clojure", "zig", "nim", "mojo", "lolcode", "emojicode", "piet", "turtle graphics", "karel the robot", "robot c", "robolab", "lego robolab", "applesoft basic", "qbasic", "quickbasic", "hypertalk", "logowriter", "logo writer", "rcx code", "brickos", "lejos"]}},
+ {topic:"Sensors",text:"Name a sensor a robot might use",hint:"anything a robot uses to see, hear, feel or measure the world.",a:{
+  plankton:["camera", "ultrasonic", "ultrasonic sensor", "distance sensor", "touch sensor", "light sensor", "sound sensor", "bumper", "bump sensor", "touch", "light", "sound", "distance"],
+  tooclever:["infrared", "ir sensor", "ir", "color sensor", "colour sensor", "gyro", "gyroscope", "gyro sensor", "temperature sensor", "thermometer", "motion sensor", "sonar", "microphone", "button", "motion", "temperature", "color", "colour"],
+  schooler:["lidar", "accelerometer", "gps", "proximity sensor", "pressure sensor", "limit switch", "line sensor", "line follower", "line tracker", "smoke sensor", "heat sensor", "humidity sensor", "pir sensor", "pir", "radar", "webcam", "heat", "tilt switch", "vibration sensor", "water sensor", "rain sensor", "flame sensor", "fire sensor", "sound detector", "barcode scanner", "qr code scanner", "fingerprint sensor", "night vision", "night vision camera"],
+  rare:["encoder", "imu", "potentiometer", "depth camera", "time of flight", "tof", "magnetometer", "compass", "kinect", "realsense", "stereo camera", "thermal camera", "infrared camera", "gas sensor", "moisture sensor", "soil moisture sensor", "reed switch", "tilt sensor", "rotary encoder", "optical encoder", "optical flow sensor", "mouse sensor", "limelight", "limelight camera", "line scan camera", "weight sensor", "scale", "odometer", "odometry pod", "dead wheel", "tracking wheel", "pressure plate", "bumper switch", "beam break", "beam break sensor", "ir beam", "break beam"],
+  deepcut:["hall effect", "hall effect sensor", "load cell", "strain gauge", "force sensor", "current sensor", "thermocouple", "photoresistor", "ldr", "photodiode", "phototransistor", "thermistor", "flex sensor", "pulse sensor", "heart rate sensor", "uv sensor", "air quality sensor", "co2 sensor", "ph sensor", "turbidity sensor", "sun sensor", "star tracker", "hall sensor", "current shunt", "shunt", "voltage sensor", "tachometer", "speed sensor", "wheel encoder", "absolute encoder", "incremental encoder", "resolver", "lvdt", "thermal imager", "pyrometer", "spectrometer", "oxygen sensor", "pressure transducer"],
+  krillion:["force torque sensor", "tactile skin", "electronic skin", "e skin", "gelsight", "event camera", "piezoelectric", "capacitive sensor", "barometer", "altimeter", "whisker sensor", "artificial whiskers", "electronic nose", "e nose", "geiger counter", "seismometer", "hydrophone", "fiber optic gyroscope", "ring laser gyro", "rfid reader", "emg sensor", "electromyography", "doppler velocity log", "dvl", "inclinometer", "anemometer", "electric field sensor", "electroreception", "lateral line sensor", "compound eye camera", "neuromorphic camera", "dvs camera", "radar altimeter", "mass spectrometer", "gravimeter", "electronic tongue", "e tongue", "olfactory sensor", "quantum sensor", "muon detector", "sonic anemometer"]}},
+ {topic:"Competitions",text:"Name a robotics competition",hint:"school leagues, combat robots, underwater and space challenges all count.",a:{
+  plankton:["frc", "first robotics", "first robotics competition", "first", "vex", "vex robotics", "ftc", "first tech challenge", "science fair", "first lego", "first robotics challenge"],
+  tooclever:["fll", "first lego league", "lego league", "fll challenge", "vex iq", "vex v5", "battlebots", "robot wars", "first lego league challenge", "vex vrc", "vrc", "v5rc", "viqc", "viqrc", "vex iq challenge", "vex robotics competition"],
+  schooler:["science olympiad", "robocup", "robot soccer", "botball", "skillsusa", "skills usa", "vex worlds", "first championship", "vex u", "vex ai", "fll explore", "drone racing", "hackathon", "robocup soccer", "robocup rescue", "robocup at home", "national robotics challenge", "nrc", "4 h robotics", "4h robotics", "drone competition", "aerial drone competition", "first lego league jr", "fll jr"],
+  rare:["micromouse", "mate rov", "mate", "robosub", "sumo", "robot sumo", "sumobot", "mini sumo", "best robotics", "robomaster", "robot combat", "antweight", "beetleweight", "plastic ant", "nhrl", "norwalk havoc", "seaperch", "robofest", "first global", "first global challenge", "robot battles", "robot fighting league", "rfl", "bugglebots", "mate rov competition", "seaperch challenge", "firefighting robot contest", "trinity college fire fighting robot contest", "line following competition", "line follower race", "maze solving competition", "robotx", "robotx challenge"],
+  deepcut:["eurobot", "robogames", "darpa", "darpa grand challenge", "darpa robotics challenge", "drc", "zero robotics", "wro", "world robot olympiad", "igvc", "robonation", "roborave", "robocup junior", "robocupjunior", "iarc", "suas", "autonomous snowplow", "cansat", "lunabotics", "nasa lunabotics", "university rover challenge", "urc", "european rover challenge", "nasa robotic mining competition", "rmc", "nasa swarmathon", "swarmathon", "space robotics challenge", "nasa space robotics challenge", "human exploration rover challenge", "herc", "wro future engineers", "wro robomission", "robocup rescue league"],
+  krillion:["darpa subterranean challenge", "subt", "roboboat", "natcar", "roborace", "xprize", "ana avatar xprize", "indy autonomous challenge", "f1tenth", "f1 tenth", "duckietown", "amazon picking challenge", "amazon robotics challenge", "robo one", "power racing series", "maker faire", "robothon", "darpa urban challenge", "darpa triage challenge", "abu robocon", "robocon", "all japan robot sumo tournament", "drone soccer"]}},
+ {topic:"Robot types",text:"Name a type of robot",hint:"kinds of robots, famous real robots and robot shapes all count.",a:{
+  plankton:["humanoid", "humanoid robot", "robot arm", "robotic arm", "drone", "android", "cyborg", "toy robot", "lego robot", "ai robot", "robot", "humanoids", "drones", "robot car"],
+  tooclever:["robot vacuum", "roomba", "rover", "mars rover", "curiosity", "perseverance", "self driving car", "autonomous car", "tesla", "waymo", "robot dog", "robotic dog", "delivery robot", "robot lawn mower", "lawnmower robot", "robotic hand", "robot hand", "quadcopter", "line follower", "line following robot", "maze robot", "sumo robot", "vex robot", "frc robot", "ftc robot", "lego mindstorms robot", "mindstorms", "cleaning robot", "pool robot", "window cleaning robot"],
+  schooler:["industrial robot", "factory robot", "assembly robot", "welding robot", "spot", "underwater drone", "underwater robot", "rov", "auv", "pet robot", "companion robot", "animatronic", "animatronics", "bomb disposal robot", "security robot", "aibo", "vector robot", "battle robot", "combat robot", "space rover", "lunar rover", "moon rover", "robot butler", "service robot", "hospital robot", "pharmacy robot", "robot waiter", "restaurant robot", "food delivery robot", "starship robot", "sorting robot", "packaging robot", "palletizing robot", "painting robot", "kuka robot", "fanuc", "fanuc robot", "abb robot", "boston dynamics robot"],
+  rare:["quadruped", "cobot", "collaborative robot", "exoskeleton", "surgical robot", "da vinci", "warehouse robot", "agv", "amr", "robot chef", "bipedal robot", "telepresence robot", "mobile manipulator", "pick and place robot", "agricultural robot", "farm robot", "space robot", "canadarm", "ingenuity", "mars helicopter", "sophia", "asimo", "atlas", "optimus", "digit", "hexacopter", "octocopter", "fixed wing drone", "underwater glider", "robotic submarine", "robotic boat", "usv", "autonomous boat", "unmanned ground vehicle", "ugv", "milking robot", "robotic milker", "harvesting robot", "fruit picking robot", "weeding robot", "mining robot", "inspection robot", "firefighting robot", "rescue robot", "search and rescue robot", "prosthetic", "robotic prosthetic", "bionic arm", "bionic hand", "capsule robot", "lab automation robot", "liquid handling robot", "biped"],
+  deepcut:["scara", "delta robot", "swarm robot", "snake robot", "hexapod", "cable robot", "gantry robot", "soft robot", "cartesian robot", "parallel robot", "spherical robot", "ballbot", "kilobot", "rhex", "valkyrie", "robonaut", "dextre", "mini cheetah", "cheetah robot", "bigdog", "robot fish", "robofish", "robobee", "wall climbing robot", "pipe inspection robot", "omnidirectional robot", "holonomic robot", "mecanum robot", "differential drive robot", "skid steer robot", "tracked robot", "tank robot", "wheeled robot", "monoped", "hopping robot", "one legged robot", "rolling robot", "rope climbing robot", "self reconfiguring robot", "reconfigurable robot", "exosuit", "teleoperated robot", "telerobot", "waldo", "remote manipulator"],
+  krillion:["phoenix", "the phoenix", "phoenix robot", "pheonix", "the pheonix", "stewart platform", "tensegrity robot", "continuum robot", "origami robot", "kirigami robot", "modular robot", "xenobot", "brachiation robot", "gecko robot", "stickybot", "salamander robot", "octobot", "jumping robot", "robotic tentacle", "shakey", "unimate", "elsie", "elmer", "machina speculatrix", "digesting duck", "mechanical turk", "automaton", "jaquet droz", "cockroach robot", "microrobot", "millirobot", "nanobot", "bristlebot", "bristle bot", "beam robot", "solar robot", "photovore", "strandbeest", "theo jansen", "jansen linkage", "passive dynamic walker", "passive walker", "clockwork robot", "wind up robot", "karakuri", "karakuri ningyo", "maillardet automaton", "silver swan", "ornithopter", "robotic bird", "robobird", "robotic jellyfish", "robojelly", "robotic octopus", "robo octopus", "manta robot", "robotic manta ray", "tumbleweed rover", "dragonfly rotorcraft"]}},
+ {topic:"Fiction",text:"Name a famous robot or AI from fiction",hint:"robots and AIs from movies, TV, books and video games.",a:{
+  plankton:["terminator", "r2d2", "r2 d2", "wall e", "walle", "c3po", "c 3po", "baymax", "transformers", "the terminator"],
+  tooclever:["optimus prime", "bb8", "bb 8", "jarvis", "iron giant", "the iron giant", "bumblebee", "megatron", "robocop", "eve", "roz", "the wild robot", "rosey", "rosie", "rosey the robot", "big hero 6", "friday", "karen"],
+  schooler:["hal 9000", "hal", "bender", "ultron", "sonny", "johnny 5", "number 5", "mega man", "megaman", "t 800", "t 1000", "skynet", "chappie", "general grievous", "grievous", "battle droid", "starscream", "soundwave", "grimlock", "shockwave", "zane", "clank", "freddy fazbear", "freddy", "doraemon"],
+  rare:["glados", "wheatley", "data", "vision", "ava", "cortana", "k 2so", "k2so", "astro boy", "voltron", "claptrap", "m o", "mo", "rodney copperbottom", "rodney", "bigweld", "ig 11", "ig11", "l3 37", "bmo", "beemo", "jenny wakeman", "xj9", "mettaton", "droideka", "mr handy", "codsworth", "sentinel", "sentinels", "android 18", "android 17", "android 16", "pixal", "metal sonic", "e 102 gamma", "gamma", "chica", "bonnie", "foxy", "glamrock freddy", "springtrap", "gundam", "bb 9e", "bb9e", "d o", "bd 1", "bd1", "auto", "edi", "legion", "geth", "2b", "9s", "p body"],
+  deepcut:["marvin", "gort", "robby the robot", "robby", "bishop", "ash", "roy batty", "david", "kitt", "k 9", "k9", "tars", "case", "gerty", "dolores", "atom", "noisy boy", "ed 209", "ed209", "mechagodzilla", "jaeger", "gipsy danger", "bastion", "zenyatta", "orisa", "nindroid", "badnik", "badniks", "rx 78 2", "chopper", "hk 47", "hk47", "ig 88", "ig88", "huyang", "r5 d4", "r5d4", "burn e", "go 4", "calculon", "robot devil", "lore", "emh", "the doctor", "mother", "r o b", "rob the robot", "robo", "nexus 6", "rachael"],
+  krillion:["maria", "maschinenmensch", "huey dewey louie", "huey", "dewey", "louie", "tik tok", "kryten", "twiki", "gigolo joe", "dot matrix", "robot b 9", "b 9", "b9", "hector", "tobor", "tobor the great", "colossus", "alpha 5", "alpha5", "ro man", "vicki", "small wonder", "nono", "giant robo", "mazinger", "mazinger z", "gigantor", "tetsujin 28", "c1 10p", "4 lom", "hedonismbot", "karr", "johnny cab", "pris"]}},
+ {topic:"Hardware",text:"Name a part inside a robot",hint:"motors, electronics, gears, joints, even what holds it together.",a:{
+  plankton:["motor", "motors", "battery", "batteries", "wheel", "wheels", "sensor", "sensors", "arm", "wires", "wire", "camera", "computer", "brain", "chip", "metal", "screw", "screws", "circuit", "circuits", "cable", "cables", "plastic"],
+  tooclever:["gear", "gears", "arduino", "raspberry pi", "chassis", "claw", "gripper", "nut", "nuts", "bolt", "bolts", "switch", "led", "leds", "light", "speaker", "processor", "cpu", "motherboard", "screen", "display", "remote", "remote control", "joint", "joints", "hinge", "hinges", "propeller", "propellers", "usb", "usb cable", "charger", "on off switch", "power switch", "bumper", "tire", "tires", "gyroscope"],
+  schooler:["servo", "servo motor", "microcontroller", "circuit board", "pcb", "controller", "actuator", "frame", "axle", "bearings", "bearing", "breadboard", "resistor", "resistors", "belt", "chain", "sprocket", "pulley", "spring", "hub", "omni wheel", "mecanum wheel", "tread", "treads", "tracks", "power supply", "motor controller", "speed controller", "vex motor", "v5 brain", "v5 motor", "ev3 brick", "spike hub", "sprockets", "pulleys", "springs", "shaft", "shafts", "connector", "connectors", "radio", "gpu", "ram", "memory", "caster", "caster wheel", "drivetrain", "drive train"],
+  rare:["encoder", "h bridge", "motor driver", "esc", "voltage regulator", "end effector", "linear actuator", "stepper motor", "stepper", "brushless motor", "dc motor", "lipo", "lipo battery", "lithium battery", "diode", "solenoid", "pneumatics", "pneumatic cylinder", "piston", "hydraulics", "hydraulic cylinder", "worm gear", "rack and pinion", "gearbox", "victor spx", "talon", "talon srx", "spark max", "neo motor", "falcon 500", "kraken", "rubber band", "rubber bands", "standoff", "standoffs", "spacer", "spacers", "c channel", "c channels", "jumper wire", "jumper wires", "dupont wire", "wifi module", "bluetooth module", "esp32", "jetson", "jetson nano", "nvidia jetson", "sd card", "imu", "ball caster", "suspension", "traction wheel", "intake", "elevator", "turret", "shooter", "linear slide", "linear slides", "ratchet"],
+  deepcut:["harmonic drive", "slip ring", "planetary gearbox", "planetary gear", "can bus", "fuse", "capacitor", "transistor", "relay", "mosfet", "inductor", "crystal oscillator", "heat sink", "heatsink", "ball screw", "lead screw", "timing belt", "universal joint", "u joint", "differential", "clutch", "bms", "battery management system", "pdb", "power distribution board", "buck converter", "zip tie", "zip ties", "shaft collar", "collar", "extrusion", "aluminum extrusion", "80 20", "lexan", "polycarbonate", "rivet", "rivets", "pop rivet", "solder", "solder joint", "circuit breaker", "breaker", "roborio", "teensy", "shock absorber", "compliant wheel", "swerve module", "swerve drive", "four bar", "4 bar", "four bar linkage", "linkage", "chain tensioner", "gas spring", "gas shock", "bungee", "bungee cord"],
+  krillion:["strain wave gear", "cycloidal drive", "cycloidal gearbox", "flexure", "series elastic actuator", "quadrature encoder", "optocoupler", "slip clutch", "artificial muscle", "mckibben muscle", "shape memory alloy", "nitinol", "electroactive polymer", "piezo actuator", "voice coil", "voice coil actuator", "capstan drive", "bowden cable", "tendon", "tendons", "flywheel", "duct tape", "loctite", "thread locker", "hot glue", "velcro", "xt60", "anderson connector", "anderson powerpole", "wago", "six bar", "pawl", "idler", "surgical tubing"]}}
+];
+
+/* ---------- Grading (whole-word, typo tolerant) ---------- */
+const norm=s=>s.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9+#]+/g,' ').trim();
+function lev(a,b){const m=a.length,n=b.length;const d=Array.from({length:m+1},(_,i)=>[i]);for(let j=1;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n];}
+function grade(qi,raw){
+  const a=norm(raw);if(!a)return'timeout';
+  let best=null;const q=QUESTIONS[qi].a;
+  for(const t of [...TIERS].reverse()){for(const alias of q[t]){const n=norm(alias);let hit=false;
+    if(a===n)hit=true;
+    else if(n.length>=3&&(' '+a+' ').includes(' '+n+' '))hit=true;
+    else if(a.length>=4&&(' '+n+' ').includes(' '+a+' '))hit=true;
+    else if(n.length>=5&&Math.abs(n.length-a.length)<=2&&lev(a,n)<=(n.length>=9?2:1))hit=true;
+    if(hit){const sc=(a===n?1000:0)+n.length;if(!best||sc>best.sc)best={t,sc};}}}
+  return best?best.t:'none';
+}
+function zoneName(d){return d<1000?'SUNLIGHT ZONE':d<3000?'TWILIGHT ZONE':d<5500?'MIDNIGHT ZONE':d<7000?'THE ABYSS':'THE TRENCH';}
+
+/* ---------- Depth notes along the dive (original lines) ---------- */
+const NOTES=[[0,'0 m · launch deck',1],[450,'450 m · sonar still pinging back'],[1000,'1,000 m · twilight zone',1],[1700,'1,700 m · battery at 82%'],[2400,'2,400 m · cameras switch to infrared'],[3000,'3,000 m · midnight zone',1],[3900,'3,900 m · the hull is creaking'],[4700,'4,700 m · nobody has mapped this part'],[5500,'5,500 m · the abyss',1],[6300,'6,300 m · surface signal fading'],[7000,'7,000 m · the trench',1]];
+const noteEls=NOTES.map(([d,t,m])=>{const e=document.createElement('div');e.className='note'+(m?' major':'');e.textContent=t;document.getElementById('notes').appendChild(e);return [d,e];});
+
+/* ---------- World canvas ---------- */
+const $=id=>document.getElementById(id);
+const wc=$('world'),wx=wc.getContext('2d'),fx=$('fx'),fxc=fx.getContext('2d');
+let WW,WH,FW,FH;const WS=3;
+function resize(){WW=wc.width=Math.ceil(innerWidth/WS);WH=wc.height=Math.ceil(innerHeight/WS);FW=fx.width=Math.ceil(innerWidth/3);FH=fx.height=Math.ceil(innerHeight/3);}
+resize();addEventListener('resize',resize);
+const SKY=[[-1,[142,190,222]],[-0.6,[170,208,230]],[-0.15,[212,230,234]],[0,[226,236,230]]];
+const SEA=[[0,[108,140,156]],[30,[62,96,118]],[110,[26,50,74]],[400,[14,30,52]],[1500,[9,19,37]],[3200,[6,12,26]],[5200,[4,8,19]],[7500,[2,4,10]]];
+function lerpStops(st,d){if(d<=st[0][0])return st[0][1];for(let i=1;i<st.length;i++){if(d<=st[i][0]){const[d0,c0]=st[i-1],[d1,c1]=st[i];const k=(d-d0)/(d1-d0);return c0.map((v,j)=>v+(c1[j]-v)*k);}}return st[st.length-1][1];}
+const rgb=c=>`rgb(${c.map(v=>Math.round(v/4)*4).join(',')})`;
+const SPAN=1000,OFF=460;
+let cam=0,camT=0,prevCam=0;
+const dToY=d=>(d-cam+OFF)/SPAN*WH, yToD=y=>cam-OFF+y/WH*SPAN;
+const clouds=[];for(let i=0;i<14;i++)clouds.push({x:Math.random()*600,y:Math.random(),w:10+Math.random()*34,a:.35+Math.random()*.55,v:.02+Math.random()*.05});
+const snow=[];for(let i=0;i<70;i++)snow.push({x:Math.random()*600,y:Math.random()*400,v:.03+Math.random()*.06,a:.12+Math.random()*.28,s:Math.random()<.15?2:1});
+const shadows=[],glows=[],bubbles=[];
+let subEl=$('sub'),gameOn=false;
+
+function drawWorld(t){
+  const sy=dToY(0);
+  for(let y=0;y<WH;y++){const d=yToD(y);const c=d<0?lerpStops(SKY,Math.max(-1,y/Math.max(sy,1)-1)):lerpStops(SEA,d);wx.fillStyle=rgb(c);wx.fillRect(0,y,WW,1);}
+  if(sy>0){
+    // sun glow
+    const sx=WW*.86,sgy=Math.max(4,sy*.12);const sg=wx.createRadialGradient(sx,sgy,0,sx,sgy,WW*.35);sg.addColorStop(0,'rgba(255,250,222,.75)');sg.addColorStop(.25,'rgba(255,244,200,.3)');sg.addColorStop(1,'rgba(255,244,200,0)');wx.fillStyle=sg;wx.fillRect(0,0,WW,sy);
+    // haze over the horizon
+    const g=wx.createLinearGradient(0,sy-30,0,sy+30);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.55,'rgba(236,244,240,.5)');g.addColorStop(1,'rgba(40,70,90,0)');wx.fillStyle=g;wx.fillRect(0,sy-30,WW,60);
+    for(const c of clouds){const cx=((c.x+t*c.v*.06)%(WW+80))-40,cy=c.y*Math.max(sy-14,4);wx.fillStyle=`rgba(255,255,255,${c.a})`;wx.fillRect(cx|0,cy|0,c.w|0,2);if(c.w>26){wx.fillStyle=`rgba(255,250,235,${c.a*.6})`;wx.fillRect((cx+6)|0,(cy+2)|0,(c.w*.5)|0,1);}}
+    // little research boat on the surface
+    const bx=(WW*.24)|0,by=(sy|0);wx.fillStyle='rgba(28,48,68,.88)';
+    wx.fillRect(bx-9,by-3,19,3);wx.fillRect(bx-7,by-1,15,2);wx.fillRect(bx-3,by-6,7,3);wx.fillRect(bx,by-15,1,9);wx.fillStyle='rgba(60,96,124,.9)';wx.fillRect(bx+1,by-15,4,2);wx.fillStyle='rgba(255,209,102,.9)';wx.fillRect(bx-1,by-5,1,1);wx.fillRect(bx+2,by-5,1,1);
+    // dashed bright waterline
+    for(let x=((t*.01)%7)-7;x<WW;x+=7){wx.fillStyle='rgba(180,244,255,.85)';wx.fillRect(x|0,sy|0,4,1);}
+    wx.fillStyle='rgba(180,244,255,.25)';wx.fillRect(0,(sy|0)+1,WW,1);
+  }
+  // light shafts
+  const top=Math.max(sy+1,0);const shaft=cam<2800?1-Math.max(cam,0)/2800:0;
+  if(shaft>0){for(let k=0;k<7;k++){const x0=k*WW/6-30+Math.sin(t/3400+k*1.9)*10,w=8+(k%3)*7;const gr=wx.createLinearGradient(0,top,0,WH);gr.addColorStop(0,`rgba(190,225,255,${.08*shaft})`);gr.addColorStop(1,'rgba(190,225,255,0)');wx.fillStyle=gr;wx.beginPath();wx.moveTo(x0,top);wx.lineTo(x0+w,top);wx.lineTo(x0+w+WH*.22,WH);wx.lineTo(x0+WH*.22,WH);wx.fill();}}
+  const dy=(cam-prevCam)/SPAN*WH;prevCam=cam;
+  // marine snow
+  for(const s of snow){s.y+=s.v-dy;if(s.y>WH)s.y-=WH+2;if(s.y<-2)s.y+=WH+2;const x=s.x%WW;if(yToD(s.y)<8)continue;wx.fillStyle=`rgba(200,225,255,${s.a})`;wx.fillRect(x|0,s.y|0,s.s,s.s);}
+  // big dark fish silhouettes
+  if(Math.random()<.01&&shadows.length<8){const dir=Math.random()<.5?1:-1;const L=8+Math.random()*10;shadows.push({x:dir>0?-L-6:WW+L+6,y:Math.max(top+8,8)+Math.random()*(WH-Math.max(top,8)-14),dir,v:.08+Math.random()*.18,L,ph:Math.random()*6});}
+  for(let i=shadows.length-1;i>=0;i--){const f=shadows[i];f.x+=f.v*f.dir;f.y-=dy;if(f.x<-40||f.x>WW+40||f.y<-30||f.y>WH+30){shadows.splice(i,1);continue;}
+    if(yToD(f.y)<12)continue;const y=f.y+Math.sin(t/600+f.ph)*1.2,L=f.L,h=L*.42;wx.fillStyle='rgba(2,7,16,.62)';
+    wx.beginPath();wx.ellipse(f.x,y,L/2,h/2,0,0,Math.PI*2);wx.fill();
+    const tx=f.x-f.dir*L/2;wx.beginPath();wx.moveTo(tx+f.dir*1,y);wx.lineTo(tx-f.dir*L*.35,y-h*.55);wx.lineTo(tx-f.dir*L*.35,y+h*.55);wx.fill();
+    if(cam>2600){wx.fillStyle=`rgba(140,255,240,${.5+.4*Math.sin(t/220+i)})`;wx.fillRect((f.x+f.dir*L*.3)|0,(y-1)|0,1,1);}}
+  // bioluminescence
+  if(cam>2000&&Math.random()<.09&&glows.length<45)glows.push({x:Math.random()*WW,y:Math.random()*WH,l:0,m:80+Math.random()*120,c:['77,227,255','157,123,255','255,93,143'][Math.random()*3|0]});
+  for(let i=glows.length-1;i>=0;i--){const g=glows[i];g.l++;g.y-=dy;if(g.l>g.m){glows.splice(i,1);continue;}const a=Math.sin(g.l/g.m*Math.PI)*.85;wx.fillStyle=`rgba(${g.c},${a*.25})`;wx.fillRect((g.x|0)-1,(g.y|0)-1,3,3);wx.fillStyle=`rgba(${g.c},${a})`;wx.fillRect(g.x|0,g.y|0,1,1);}
+  // robot bubbles
+  if(gameOn){const r=subEl.getBoundingClientRect();const diving=Math.abs(camT-cam)>15;
+    if(Math.random()<(diving?.55:.05))bubbles.push({x:(r.left+r.width*.9)/WS+Math.random()*2,y:(r.top+r.height*.5)/WS,v:.2+Math.random()*.3,s:Math.random()<.3?2:1});}
+  for(let i=bubbles.length-1;i>=0;i--){const b=bubbles[i];b.y-=b.v+(dy>0?dy:0);b.x+=Math.sin((b.y+i)*.3)*.15;if(b.y<-4){bubbles.splice(i,1);continue;}wx.fillStyle='rgba(210,240,255,.6)';wx.fillRect(b.x|0,b.y|0,b.s,b.s);}
+  // depth notes ride with the water
+  for(const[d,e]of noteEls){const y=(d-cam+OFF)/SPAN*innerHeight+14;e.style.transform=`translateY(${y}px)`;e.style.display=(y<40||y>innerHeight-10)?'none':'';}
+}
+
+/* ---------- Particles ---------- */
+const parts=[];
+function burst(cx,cy,cols,n,spd){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=(.4+Math.random())*spd;parts.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v-.3,l:0,m:50+Math.random()*60,c:cols[Math.random()*cols.length|0],s:Math.random()<.3?2:1,type:'sq'});}}
+function sparkle(cols){parts.push({x:Math.random()*FW,y:FH*.1+Math.random()*FH*.7,vx:0,vy:-.05,l:0,m:40+Math.random()*30,c:cols[Math.random()*cols.length|0],s:1,type:'plus'});}
+function ember(col){parts.push({x:FW*.25+Math.random()*FW*.5,y:FH*.8,vx:(Math.random()-.5)*.3,vy:-.4-Math.random()*.6,l:0,m:70+Math.random()*50,c:col,s:1,type:'ember'});}
+function drawFx(){fxc.clearRect(0,0,FW,FH);for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.l++;if(p.l>p.m){parts.splice(i,1);continue;}if(p.type==='sq'){p.vy+=.035;p.vx*=.985;}p.x+=p.vx;p.y+=p.vy;fxc.globalAlpha=p.type==='plus'?Math.sin(p.l/p.m*Math.PI):1-p.l/p.m;fxc.fillStyle=p.c;const x=p.x|0,y=p.y|0;if(p.type==='plus'){const r=p.l%20<10?2:1;fxc.fillRect(x-r,y,r*2+1,1);fxc.fillRect(x,y-r,1,r*2+1);}else fxc.fillRect(x,y,p.s,p.s);}fxc.globalAlpha=1;}
+
+/* ---------- Loop ---------- */
+let lightOn=true,lastBlink=0;
+function paintSub(){subEl.innerHTML='';subEl.appendChild(spriteEl('bot',3.4,lightOn?null:{L:'#5a1a30'}));}
+function loop(t){cam+=(camT-cam)*.035;drawWorld(t);drawFx();
+  if(t-lastBlink>650){lastBlink=t;lightOn=!lightOn;paintSub();}
+  if(gameOn){$('hDepth').textContent=Math.round(Math.max(0,cam)).toLocaleString()+'m';subEl.classList.toggle('lamp',cam>1600);}
+  requestAnimationFrame(loop);}
+
+/* ---------- Game ---------- */
+const DUR=25;
+let qi=0,score=0,results=[],timeLeft=DUR,tick=null,phase='start',sparkTimer=null,tries=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const show=(id,on)=>$(id).classList.toggle('hide',!on);
+(function(){const p=$('prog');for(let i=0;i<7;i++)p.appendChild(document.createElement('i'));})();
+
+function startGame(){qi=0;score=0;results=[];$('hScore').textContent='0';show('notes',1);
+  show('start',0);show('results',0);show('hud',1);show('sub',1);gameOn=true;camT=0;renderQ();}
+
+function renderQ(){const q=QUESTIONS[qi];phase='answering';tries=0;
+  [...$('prog').children].forEach((e,i)=>{e.className=i<qi?'done':i===qi?'cur':'';});
+  $('hSig').textContent=`SIGNAL ${qi+1}/7`;$('qRound').textContent=`Signal ${qi+1} / 7`;
+  $('qText').textContent=q.text;$('qHint').textContent='Hint: '+q.hint;
+  const pr=$('prompt');show('prompt',1);pr.classList.remove('in');void pr.offsetWidth;pr.classList.add('in');
+  show('dock',1);show('reject',0);show('feedback',0);show('nextBtn',0);
+  $('ans').value='';$('ans').disabled=false;setTimeout(()=>$('ans').focus(),60);
+  timeLeft=DUR;paintTimer();clearInterval(tick);
+  tick=setInterval(()=>{timeLeft=Math.max(0,timeLeft-.1);paintTimer();if(timeLeft<=0)endQ('timeout','');},100);}
+
+function paintTimer(){const p=timeLeft/DUR,col=timeLeft<5?'#ff5d8f':timeLeft<10?'#ffd166':'#4de3ff';
+  const r=$('ring');r.style.setProperty('--p',p);r.style.setProperty('--rc',col);r.classList.toggle('danger',timeLeft<5);
+  $('tNum').textContent=Math.ceil(timeLeft);$('tBar').style.width=(p*100)+'%';$('field').style.setProperty('--rc',col);}
+
+function submit(){if(phase!=='answering')return;const raw=$('ans').value.trim();
+  if(!raw){nudge();return;}
+  const tier=grade(qi,raw);
+  if(tier==='none'){tries++;$('rjText').textContent=`“${raw}” isn't on the sonar. Check the hint or try another answer.`;const rj=$('reject');show('reject',1);rj.classList.remove('pop');void rj.offsetWidth;rj.classList.add('pop');$('ans').value='';nudge();$('ans').focus();return;}
+  endQ(tier,raw);}
+function nudge(){const f=$('field');f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');}
+
+async function endQ(tier,raw){if(phase!=='answering')return;phase='feedback';clearInterval(tick);$('ans').disabled=true;
+  show('prompt',0);show('dock',0);show('reject',0);
+  if(big(tier)){setDim(tier,.4);}
+  if(tier==='krillion'){await sleep(350);setDim(tier,.94);const o=$('orb');o.classList.remove('on');void o.offsetWidth;o.classList.add('on');await sleep(800);}
+  else if(big(tier)){await sleep(450);setDim(tier,T[tier].dim);}
+  reveal(tier,raw);}
+
+function setDim(tier,op){const d=$('dim');const tint=T[tier].tint;d.style.background=tint?`radial-gradient(circle at 50% 38%,rgba(${tint},.22) 0,rgba(0,0,0,.5) 32%,#000 80%)`:'#000';d.style.opacity=op;}
+
+function reveal(tier,raw){const info=T[tier];const fb=$('feedback');$('orb').classList.remove('on');
+  fb.style.setProperty('--tc',info.col);$('flood').style.setProperty('--tc',info.col);$('flood').classList.add('on');
+  fb.className=tier==='krillion'?'krill':'';void fb.offsetWidth;fb.classList.add('show');
+  const box=$('fbIcon');box.innerHTML='';const spn=SPR[tier]?tier:'miss';const wrap=document.createElement('div');wrap.className='sp';
+  const cv=spriteEl(spn,spn==='krillion'||spn==='deepcut'?4.2:spn==='miss'?4:4.6);wrap.appendChild(cv);
+  if(big(tier)){const sh=document.createElement('div');sh.className='shine';const u=cv.toDataURL();sh.style.webkitMaskImage=`url(${u})`;sh.style.maskImage=`url(${u})`;wrap.appendChild(sh);}
+  box.appendChild(wrap);
+  $('fbKick').textContent=tier==='krillion'?'ONE IN A':'';
+  const tt=$('fbTier');tt.innerHTML='';[...info.name].forEach((ch,i)=>{const s=document.createElement('span');s.textContent=ch===' '?' ':ch;s.style.animationDelay=(i*.06)+'s'+(tier==='krillion'?`,${.6+i*.08}s`:'');tt.appendChild(s);});
+  $('fbAns').textContent=raw?`“${raw}”`:'—';
+  const pts=info.pts;score+=pts;countUp($('fbPts'),pts,tier==='krillion'?900:600,0,'+',' echoes');countUp($('hScore'),score,800,score-pts,'','');
+  $('fbQuip').textContent=info.quip+(tries&&pts?` (${tries+1} tries)`:'');
+  results.push({q:QUESTIONS[qi].text,a:raw||'—',tier,pts});
+  camT=score*10;
+  const cx=FW/2,cy=FH*.3;
+  if(tier==='krillion'){const f=$('flash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on');$('rays').classList.add('on');
+    document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake');
+    const gold=['#ffd166','#fff0b8','#ffb300','#fff8e0','#ff9f43'];burst(cx,cy,gold,170,3.3);setTimeout(()=>burst(cx,cy,gold,90,2.2),350);sparkTimer=setInterval(()=>{sparkle(gold);sparkle(gold);},110);}
+  else if(tier==='deepcut'){const pu=['#9d7bff','#d4c4ff','#6b4dff','#7ff7ff'];burst(cx,cy,pu,95,2.6);sparkTimer=setInterval(()=>ember('#b89cff'),90);}
+  else if(tier==='rare'){const rd=['#ff5252','#ff9a9a','#ff2e3e','#ffe0e0'];burst(cx,cy,rd,75,2.3);sparkTimer=setInterval(()=>sparkle(rd),170);}
+  else if(pts>0)burst(cx,cy,[info.col,'#ffffff'],26,1.6);
+  $('nextBtn').textContent=qi>=6?'SEE RESULTS':'NEXT SIGNAL';
+  setTimeout(()=>{if(phase==='feedback'){show('nextBtn',1);phase='next';}},700);}
+
+function countUp(el,to,ms,from,pre,post){const t0=performance.now();(function f(now){const k=Math.min(1,(now-t0)/ms);el.textContent=pre+Math.round(from+(to-from)*(1-Math.pow(1-k,3)))+post;if(k<1)requestAnimationFrame(f);})(t0);}
+
+function next(){if(phase!=='next')return;show('feedback',0);show('nextBtn',0);$('flood').classList.remove('on');$('rays').classList.remove('on');$('dim').style.opacity=0;clearInterval(sparkTimer);
+  qi++;if(qi<7)renderQ();else finish();}
+
+function finish(){phase='done';gameOn=false;show('hud',0);show('sub',0);show('notes',0);
+  [...$('prog').children].forEach(e=>e.className='done');
+  const d=score*10;$('rScore').textContent=score;$('rDepth').textContent=d.toLocaleString()+' m';
+  const best=results.reduce((b,r)=>T[r.tier].pts>T[b].pts?r.tier:b,'skip');
+  $('rZone').textContent=`${zoneName(d)} · best: ${T[best].pts?T[best].name:'—'}`;
+  // dive log
+  const L=$('log');L.innerHTML='';const H=230;
+  [0,250,500,750,1000].forEach((m,i)=>{const y=i/4*H;const g=document.createElement('div');g.className='gl'+(m?'':' surf');g.style.top=y+'px';L.appendChild(g);const a=document.createElement('div');a.className='ax';a.style.top=y+'px';a.textContent=m?'-'+m:'0 m';L.appendChild(a);});
+  results.forEach((r,i)=>{const c=document.createElement('div');c.className='col';c.style.left=((i+.5)/7*100)+'%';c.style.setProperty('--tc',T[r.tier].col);
+    const q=document.createElement('div');q.className='q';q.textContent=i+1;c.appendChild(q);
+    if(r.pts){const ln=document.createElement('i');c.appendChild(ln);const ic=document.createElement('div');ic.className='ic';ic.appendChild(spriteEl(r.tier,r.tier==='krillion'?1.4:1.8));c.appendChild(ic);requestAnimationFrame(()=>requestAnimationFrame(()=>{ln.style.height=(r.pts*10/1000*H-10)+'px';}));}
+    else{const x=document.createElement('div');x.className='x';x.textContent='×';c.appendChild(x);}
+    L.appendChild(c);});
+  // answers
+  const R=$('rList');R.innerHTML='';
+  for(const r of results){const row=document.createElement('div');row.className='ans-row';const ic=document.createElement('div');ic.className='ic';ic.appendChild(spriteEl(SPR[r.tier]?r.tier:'miss',r.tier==='krillion'?1.8:2));row.appendChild(ic);
+    const q=document.createElement('div');q.className='q';q.textContent=r.q;const b=document.createElement('b');b.textContent=r.a;q.prepend(b);row.appendChild(q);
+    const t=document.createElement('div');t.className='t';t.style.color=T[r.tier].col;t.textContent=T[r.tier].name;const p=document.createElement('b');p.textContent='+'+r.pts;t.appendChild(p);row.appendChild(t);R.appendChild(row);}
+  $('copyBtn').textContent='Copy results';show('results',1);$('results').scrollTop=0;}
+
+async function copyResults(){const d=score*10;const txt=`KRILLION · Robotics\n${results.map(r=>T[r.tier].emoji).join('')}\n${score}/700 · ${d.toLocaleString()} m (${zoneName(d)})`;
+  try{await navigator.clipboard.writeText(txt);$('copyBtn').textContent='Copied!';}catch(e){$('copyBtn').textContent='Copy blocked';}}
+function again(){show('results',0);[...$('prog').children].forEach(e=>e.className='');startGame();}
+
+$('startBtn').onclick=startGame;$('sendBtn').onclick=submit;$('skipBtn').onclick=()=>endQ('skip','');$('nextBtn').onclick=next;$('againBtn').onclick=again;$('copyBtn').onclick=copyResults;
+$('ans').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit();}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&phase==='next'){e.preventDefault();next();}});
+paintSub();requestAnimationFrame(loop);
+</script>
+<a href="/games" style="position:fixed;left:10px;bottom:6px;z-index:11;font-family:'VT323',monospace;font-size:15px;letter-spacing:2px;color:#7d93b8;text-decoration:none">&larr; FIREBYTES GAMES</a>
+</body>
+</html>
