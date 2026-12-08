@@ -412,15 +412,19 @@
     [['#ff4b4b', '255,75,75', x + halfW * 0.52, 'red', 0], ['#4b9bff', '75,155,255', x + w - halfW * 0.52, 'blue', 1]].forEach(function (hv) {
       var name = hv[3], tp = tip[name] || 0, fl = fill[name] || 0;
       ctx.save();
-      // Tipping flips the HIVE around its pivot (squash through zero, then mirrored)
-      ctx.translate(hv[2], pivotY); ctx.scale(1 + 0.08 * Math.sin(Math.PI * tp), Math.cos(Math.PI * tp)); ctx.translate(-hv[2], -pivotY);
+      // Tipping turns the HIVE right over on its pivot: it lifts toward you, swings round to the other side
+      // and lands upside down, so the open CELL ends up facing the other way.
+      var lift = Math.sin(Math.PI * tp);
+      if (tp > 0 && tp < 1) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,' + (0.35 * lift) + ')'; ctx.beginPath(); ctx.ellipse(hv[2] + 10 * lift, pivotY + 14 * lift, cw * (0.6 + 0.4 * lift), top * 0.45, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      ctx.translate(hv[2], pivotY - lift * top * 0.12); ctx.rotate(Math.PI * tp); ctx.scale(1 + 0.22 * lift, 1 + 0.22 * lift); ctx.translate(-hv[2], -pivotY);
       var glow = 'rgba(' + hv[1] + ',' + (pulse * (0.6 + fl * 0.4)) + ')';
       var openUp = hv[4] === 0;
       cell(hv[2], y + top * 0.26, cw, ch, true, hv[0], glow, openUp);
       cell(hv[2], y + top * 0.74, cw, ch, false, hv[0], glow, !openUp);
       // NECTAR and any POLLEN scored into the open CELL
       var oy = openUp ? y + top * 0.28 : y + top * 0.72, br = Math.min(cw, ch) * 0.16;
-      [-1, 0, 1].forEach(function (k) { A.nectar(ctx, hv[2] + k * br * 2.1, oy, br, name); });
+      var nn = opt.nectar && opt.nectar[name] != null ? opt.nectar[name] : 3;
+      [-1, 0, 1].slice(0, nn).forEach(function (k) { A.nectar(ctx, hv[2] + k * br * 2.1, oy, br, name); });
       var n = Math.round(fl * 6);
       for (var i = 0; i < n; i++) A.pollen(ctx, hv[2] - br * 2.6 + (i % 3) * br * 2.6, oy + (openUp ? -1 : 1) * (br * 1.9 + Math.floor(i / 3) * br * 1.5), br * 0.8);
       ctx.restore();
