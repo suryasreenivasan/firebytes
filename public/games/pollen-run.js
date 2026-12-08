@@ -1,23 +1,25 @@
 // Pollen Run: drive The Phoenix around the BIOBUZZ field collecting pollen. Every ball you carry trails behind you.
-// Don't hit the wall, your own trail, or the other team's robot. The HIVE stands on four legs: you can drive under it,
-// but the legs (striped pads) are solid.
+// Don't hit the wall, your own trail, or the other team's robot. The HIVE stands on four corner legs: you can drive
+// under it, but the legs (striped pads) are solid. Drive under the RED side to launch your trail into the red CELL:
+// six balls tip it for +20, and every three of your tips earns a POLLINATOR ranking point.
 // After a while a rival robot drives in, collects pollen and shoots it into the blue HIVE. Six shots tip the HIVE
 // and seven pollen spill out, then the rival leaves. NECTAR shows up next to the HIVE for bonus points.
 (function () {
   var N = 18, T = 34, WALL = 14, SIDE = 64;          // 18x18 grid = 6x6 field tiles, 3 cells per tile
   var FX = SIDE + WALL, FY = WALL;                     // top-left corner of the field
   var W = N * T + 2 * (SIDE + WALL), H = N * T + 2 * WALL;
-  var HIVE = { x0: 6, x1: 11, y0: 7, y1: 10 };          // cells the HIVE structure covers
+  var HIVE = { x0: 5, x1: 12, y0: 6, y1: 11 };          // cells the HIVE structure covers
   var HR = { x: FX + HIVE.x0 * T + 4, y: FY + HIVE.y0 * T + 4, w: (HIVE.x1 - HIVE.x0 + 1) * T - 8, h: (HIVE.y1 - HIVE.y0 + 1) * T - 8 };
   var DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   var STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   var TEAMS = ['1107', '4466', '9779', '16236', '23014', '11115', '7477', '18438'];
   var ENTRY = { x: 17, y: 13 };                        // the rival comes in next to the blue LOADING ZONE
-  var RIVAL_FIRST = 8, RIVAL_AGAIN = 10, TIP_AT = 6, SPILL = 7, NECTAR_SPILL = 3;
+  var RIVAL_FIRST = 8, RIVAL_AGAIN = 10, TIP_AT = 6, SPILL = 7, NECTAR_SPILL = 3, TIP_POINTS = 20, TIPS_PER_RP = 3;
   var fx = Arcade.fx(), bg = null;
 
-  // The HIVE's legs: solid cells at the ends of the pivot. Everything else under the HIVE is open.
-  var LEGS = [[HIVE.x0, HIVE.y0 + 1], [HIVE.x0, HIVE.y1 - 1], [HIVE.x1, HIVE.y0 + 1], [HIVE.x1, HIVE.y1 - 1]];
+  // The HIVE's legs: solid cells at its four corners. Everything else under the HIVE is open.
+  var LEGS = [[HIVE.x0, HIVE.y0], [HIVE.x0, HIVE.y1], [HIVE.x1, HIVE.y0], [HIVE.x1, HIVE.y1]];
+  function underRed(x, y) { return inHive(x, y) && !inLeg(x, y) && x <= (HIVE.x0 + HIVE.x1) / 2; }
   function inLeg(x, y) { return LEGS.some(function (l) { return l[0] === x && l[1] === y; }); }
   function inHive(x, y) { return x >= HIVE.x0 && x <= HIVE.x1 && y >= HIVE.y0 && y <= HIVE.y1; }
   function inField(x, y) { return x >= 0 && y >= 0 && x < N && y < N; }
@@ -107,7 +109,7 @@
       r.shootT -= dt;
       if (r.shootT <= 0 && r.carry > 0) {
         r.carry--; r.shootT = 0.42;
-        d.shots.push({ x0: cx(r.cell.x) - T * 0.4, y0: cy(r.cell.y), x1: HR.x + HR.w * 0.74, y1: HR.y + HR.h * 0.6, p: 0 });
+        d.shots.push({ team: 'blue', x0: cx(r.cell.x) - T * 0.4, y0: cy(r.cell.y), x1: HR.x + HR.w * 0.74, y1: HR.y + HR.h * 0.6, p: 0 });
       }
       if (r.carry === 0 && r.shootT <= 0) r.state = d.hive.tipping || d.hive.tipped ? 'leave' : 'collect';
       return;
@@ -129,6 +131,20 @@
   function updateHive(g, d, dt) {
     for (var i = d.shots.length - 1; i >= 0; i--) {
       var s = d.shots[i]; s.p += dt / 0.6;
+      if (s.p >= 1 && s.team === 'red') {
+        d.shots.splice(i, 1); d.red.n++;
+        fx.burst(s.x1, s.y1, '#ff4b4b', 10, 110); d.hive.wobble = Math.max(d.hive.wobble || 0, 0.3);
+        if (d.red.n >= TIP_AT && !d.red.tipping) {
+          d.red.tipping = true; d.red.tipT = 0; d.red.from = d.red.tip; d.red.tips++; d.hive.wobble = 1.2; d.crash = performance.now();
+          g.setScore(g.score + TIP_POINTS);
+          fx.pop(HR.x + HR.w * 0.26, HR.y - 10, 'RED HIVE TIPPED! +' + TIP_POINTS, '#ff4b4b');
+          if (d.red.tips % TIPS_PER_RP === 0) {
+            d.rp++; d.rpFlash = 1.6;
+            fx.pop(HR.x + HR.w / 2, HR.y + HR.h + 24, 'POLLINATOR RANKING POINT!', '#ffe066');
+          }
+        }
+        continue;
+      }
       if (s.p >= 1) {
         d.shots.splice(i, 1); d.hive.blue++;
         fx.burst(s.x1, s.y1, '#4b9bff', 10, 110);
@@ -140,6 +156,12 @@
         }
       }
     }
+    if (d.red.tipping) {
+      d.red.tipT += dt / 0.9;
+      d.red.tip = d.red.from + (d.red.from ? -1 : 1) * ease(d.red.tipT);
+      if (d.red.tipT >= 1) { d.red.tipping = false; d.red.tip = d.red.from ? 0 : 1; d.red.n = 0; }
+    }
+    d.rpFlash = Math.max(0, (d.rpFlash || 0) - dt);
     if (d.hive.tipping) {
       d.hive.tipT += dt / 0.9;
       d.hive.tip = d.hive.from + (d.hive.from ? -1 : 1) * ease(d.hive.tipT);
@@ -181,13 +203,14 @@
 
   Arcade.game({
     key: 'pollen-run', width: W, height: H,
-    title: 'Pollen Run', intro: 'Drive The Phoenix around the BIOBUZZ field and collect pollen. Every ball you pick up trails behind the robot. After a while another team drives in to score in the hive. Stay out of their way: six of their shots tip the hive over and spill pollen and nectar everywhere. You can drive under the hive, but not through its striped legs. Hit the wall, a leg, their robot or your own trail and the match is over.',
+    title: 'Pollen Run', intro: 'Drive The Phoenix around the BIOBUZZ field and collect pollen. Every ball you pick up trails behind the robot. Drive under the red side of the hive to launch your trail into it. Six balls tip it for +20, and every three tips earns a Pollinator ranking point. Watch the striped corner legs, and stay out of the blue team\'s way when they come in to shoot. Hit the wall, a leg, their robot or your own trail and the match is over.',
     start: function (g) {
       var body = [{ x: 4, y: 14 }, { x: 3, y: 14 }, { x: 2, y: 14 }];
       g.data = {
         body: body, prev: body.map(function (c) { return { x: c.x, y: c.y }; }), dir: 'right', prevDir: 'right', queue: [], step: 0, speed: 7,
         nectar: null, nectarT: 0, eaten: 0, flash: 0, roll: 0, ghost: null, crash: 0,
-        extra: [], rival: null, nextRival: RIVAL_FIRST, shots: [], hive: { blue: 0, tip: 0, tipping: false, tipped: false, nectar: 3 }
+        extra: [], rival: null, nextRival: RIVAL_FIRST, shots: [], hive: { blue: 0, tip: 0, tipping: false, tipped: false, nectar: 3 },
+        red: { n: 0, tip: 0, tipping: false, tipT: 0, from: 0, tips: 0 }, rp: 0, rpFlash: 0, carried: 0
       };
       g.data.pollen = free(g.data);
       fx.clear();
@@ -211,7 +234,7 @@
         d.prevDir = d.dir;
         if (d.queue.length) d.dir = d.queue.shift();
         var h = d.body[0], v = DIRS[d.dir], n = { x: h.x + v[0], y: h.y + v[1] };
-        var end = function (title) { d.crash = performance.now(); d.step = 0; fx.burst(cx(h.x), cy(h.y), '#ffb020', 26, 220); g.end(title, 'You collected ' + g.score + ' points of pollen.'); };
+        var end = function (title) { d.crash = performance.now(); d.step = 0; fx.burst(cx(h.x), cy(h.y), '#ffb020', 26, 220); g.end(title, 'You scored ' + g.score + ' points, tipped the red hive ' + d.red.tips + (d.red.tips === 1 ? ' time' : ' times') + ' and earned ' + d.rp + ' Pollinator ranking ' + (d.rp === 1 ? 'point.' : 'points.')); };
         if (!inField(n.x, n.y)) return end('Hit the wall!');
         if (inLeg(n.x, n.y)) return end('Hit a hive leg!');
         if (d.rival && d.rival.state !== 'exit' && (same(n, d.rival.cell) || (d.rival.moving && same(n, d.rival.prev)))) return end('Crashed into team ' + d.rival.num + '!');
@@ -221,22 +244,32 @@
         var grow = false;
         d.ghost = null;
         if (same(n, d.pollen)) {
-          grow = true; d.eaten++; g.setScore(g.score + 1);
+          grow = true; d.eaten++; d.carried++; g.setScore(g.score + 1);
           d.ghost = { x: n.x, y: n.y, kind: 'pollen' };
           d.pollen = free(d); d.speed = Math.min(14, d.speed + 0.22);
           if (!d.nectar && d.eaten % 5 === 0) { var sp = aroundHive(d, 1); d.nectar = sp.length ? Arcade.pick(sp) : free(d); d.nectar.color = Math.random() < 0.5 ? 'red' : 'blue'; d.nectarT = 7; }
         }
         for (var e = d.extra.length - 1; e >= 0; e--) if (!d.extra[e].fly && same(d.extra[e], n)) {
-          var it = d.extra.splice(e, 1)[0]; grow = true;
+          var it = d.extra.splice(e, 1)[0]; grow = true; d.carried++;
           if (it.kind === 'nectar') { g.setScore(g.score + 5); d.ghost = { x: n.x, y: n.y, kind: 'blue' }; d.flash = 0.35; }
           else { d.eaten++; g.setScore(g.score + 1); d.ghost = { x: n.x, y: n.y, kind: 'pollen' }; }
         }
         if (d.nectar && same(n, d.nectar)) {
-          grow = true; g.setScore(g.score + 5); d.ghost = { x: n.x, y: n.y, kind: d.nectar.color }; d.nectar = null; d.flash = 0.35;
+          grow = true; d.carried++; g.setScore(g.score + 5); d.ghost = { x: n.x, y: n.y, kind: d.nectar.color }; d.nectar = null; d.flash = 0.35;
         }
         if (!grow) d.body.pop();
         d.prev = d.body.map(function (c, i) { return old[Math.min(i, old.length - 1)]; });
         d.prev[0] = old[0];
+        // Under the red side of the HIVE: launch the trail you collected into the red CELL
+        var load = Math.min(d.carried, d.body.length - 3, 6);
+        if (underRed(n.x, n.y) && load > 0 && !d.red.tipping) {
+          for (var q = 0; q < load; q++) {
+            var tc = d.body.pop(); d.prev.pop();
+            d.shots.push({ team: 'red', x0: cx(tc.x), y0: cy(tc.y), x1: HR.x + HR.w * 0.26, y1: HR.y + HR.h * 0.3, p: -q * 0.12 });
+          }
+          d.carried -= load;
+          fx.pop(cx(n.x), cy(n.y) - 16, 'LAUNCH x' + load, '#ff8a8a');
+        }
       }
       if (d.ghost && d.step > 0.55 && !d.ghost.done) {
         d.ghost.done = true;
@@ -260,7 +293,7 @@
         ctx.save();
         if (wob) { ctx.translate(HR.x + HR.w / 2, HR.y + HR.h); ctx.rotate(Math.sin(t * 38) * 0.012 * Math.min(1, wob)); ctx.translate(-(HR.x + HR.w / 2), -(HR.y + HR.h)); ctx.translate(Math.sin(t * 47) * sh, Math.cos(t * 41) * sh * 0.5); }
         ctx.globalAlpha = d.hiveAlpha;
-        Arcade.hive(ctx, HR.x, HR.y, HR.w, HR.h, t, { fill: { red: 0, blue: hive.blue / TIP_AT }, tip: { blue: hive.tip }, nectar: { blue: hive.nectar == null ? 3 : hive.nectar } });
+        Arcade.hive(ctx, HR.x, HR.y, HR.w, HR.h, t, { fill: { red: d.red ? Math.min(1, d.red.n / TIP_AT) : 0, blue: hive.blue / TIP_AT }, tip: { red: d.red ? d.red.tip : 0, blue: hive.tip }, nectar: { blue: hive.nectar == null ? 3 : hive.nectar } });
         ctx.restore();
         // The legs: solid, with hazard stripes so you can see where not to drive
         LEGS.forEach(function (l) {
@@ -330,10 +363,22 @@
       drawHive();
       // Shots flying into the HIVE
       (d.shots || []).forEach(function (s) {
+        if (s.p < 0) return;
         var x = s.x0 + (s.x1 - s.x0) * s.p, y = s.y0 + (s.y1 - s.y0) * s.p - Math.sin(Math.PI * s.p) * 60;
         Arcade.pollen(ctx, x, y, T * 0.36 * (1 + 0.6 * Math.sin(Math.PI * s.p)), false, s.p * 12);
       });
       ctx.restore();
+      // Pollinator ranking point tracker in the red ALLIANCE AREA
+      var px = 6, py = FY + 6, pw = SIDE - 12;
+      ctx.fillStyle = d.rpFlash ? 'rgba(255,224,102,' + (0.25 + 0.25 * Math.sin(t * 20)) + ')' : 'rgba(0,0,0,.45)'; Arcade.rr(ctx, px, py, pw, 82, 8); ctx.fill();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffb4b4';
+      ctx.font = '700 9px "Space Grotesk", Inter, sans-serif'; ctx.fillText('TIPS', px + pw / 2, py + 12);
+      for (var pi = 0; pi < TIPS_PER_RP; pi++) {
+        ctx.fillStyle = pi < d.red.tips % TIPS_PER_RP ? '#ff4b4b' : 'rgba(255,255,255,.16)';
+        ctx.beginPath(); ctx.arc(px + pw / 2 + (pi - 1) * 13, py + 27, 4.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#ffe066'; ctx.font = '700 9px "Space Grotesk", Inter, sans-serif'; ctx.fillText('POLLINATOR', px + pw / 2, py + 46);
+      ctx.font = '700 20px "Space Grotesk", Inter, sans-serif'; ctx.fillText(d.rp + ' RP', px + pw / 2, py + 66);
       if (d.flash) { ctx.fillStyle = 'rgba(255,255,255,' + d.flash * 0.35 + ')'; ctx.fillRect(0, 0, W, H); }
       fx.draw(ctx);
     },
