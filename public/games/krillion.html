@@ -6,7 +6,10 @@
 <meta name="theme-color" content="#050914">
 <title>Robotics Krillion | Firebytes Games</title>
 <meta name="description" content="Seven robotics questions, 25 seconds each. The weirder your answer, the more it scores.">
-<link rel="icon" href="/favicon.ico">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
 <style>
@@ -625,7 +628,15 @@ $('ans').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();s
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&phase==='next'){e.preventDefault();next();}});
 paintSub();requestAnimationFrame(loop);
 </script>
-<a href="/games" style="position:fixed;left:10px;bottom:6px;z-index:11;font-family:'VT323',monospace;font-size:15px;letter-spacing:2px;color:#7d93b8;text-decoration:none">&larr; FIREBYTES GAMES</a>
+<a href="/games" style="position:fixed;left:10px;bottom:6px;z-index:11;font-family:'VT323',monospace;font-size:15px;letter-spacing:2px;color:#7d93b8;text-decoration:none;display:flex;align-items:center;gap:7px"><img src="/logo.png?v=2" alt="Firebytes logo" width="22" height="22" style="width:22px;height:22px;object-fit:contain" onerror="this.remove()">&larr; FIREBYTES GAMES</a>
+<!-- Firebytes fix: the tier word (KRILLION, RARE...) starts invisible and only appears through an animation.
+     With "reduce motion" turned on, or if the animation never runs, it stayed invisible. This makes sure it shows. -->
+<style>@media(prefers-reduced-motion:reduce){#feedback .tier span{opacity:1!important;transform:none!important}}</style>
+<script>
+(function(){var t=document.getElementById('fbTier');if(!t)return;
+  new MutationObserver(function(){var spans=t.querySelectorAll('span');var wait=spans.length*80+700;
+    setTimeout(function(){spans.forEach(function(s){s.style.opacity='1';s.style.transform='none';});},wait);}).observe(t,{childList:true});})();
+</script>
 <!-- Firebytes add-on: today's #1 score with a name (kept on the team server). Leaves the game code above alone. -->
 <style>
 #fbToday{font-size:18px;letter-spacing:3px;color:#ffd166;text-shadow:0 2px 0 #0009;min-height:22px}

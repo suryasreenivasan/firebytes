@@ -68,5 +68,12 @@
   "title": "Pollinator RP in Pollen Run and a new Parts Sort",
   "text": "Pollen Run has a bigger hive now, standing on four legs at its corners. Drive under the red side to launch your trail into the red hive. Just like the real game, it tips at the weight of eight pollen (nectar is heavier, so it counts for more) for +20. Four tips earns a Pollinator ranking point and seven earns a second one. Dumping your trail also shrinks it, so you can use the hive to get out of a tight spot.\n\nParts Sort got rebuilt. The part you're about to sort now glows, broken parts go up into the new Scrap bin, and sorting inside the green zone on the belt doubles your points. A build order at the top asks for certain parts, and filling it gives you bonus points and recharges a battery. It also starts faster, so it isn't slow at the beginning anymore.",
   "link": "https://firebytes32734.com/games"
+ },
+ {
+  "id": "2026-12-08-krillion-tier-fix",
+  "date": "2026-12-08",
+  "title": "Krillion now tells you when you hit one in a krillion",
+  "text": "Some people got a great answer in Robotics Krillion and saw nothing happen. The big word that says how rare your answer was (KRILLION, DEEP CUT, RARE and the rest) stayed invisible on computers with reduced animations turned on. It shows up for everyone now, and the Krillion page also has the Firebytes logo next to the link back to the games.",
+  "link": "https://firebytes32734.com/games/krillion"
  }
 ]
