@@ -2,5 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /write
 Disallow: /write.html
+Disallow: /stats
+Disallow: /stats.html
 
 Sitemap: https://firebytes32734.com/sitemap.xml

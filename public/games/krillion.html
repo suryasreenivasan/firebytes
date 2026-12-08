@@ -626,5 +626,52 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&phase==='next'){e.pr
 paintSub();requestAnimationFrame(loop);
 </script>
 <a href="/games" style="position:fixed;left:10px;bottom:6px;z-index:11;font-family:'VT323',monospace;font-size:15px;letter-spacing:2px;color:#7d93b8;text-decoration:none">&larr; FIREBYTES GAMES</a>
+<!-- Firebytes add-on: today's #1 score with a name (kept on the team server). Leaves the game code above alone. -->
+<style>
+#fbToday{font-size:18px;letter-spacing:3px;color:#ffd166;text-shadow:0 2px 0 #0009;min-height:22px}
+#fbHs{margin:0 0 14px;padding:14px 16px;--pfb:#ffd166;--pfbg:rgba(20,16,4,.92);text-align:center}
+#fbHs h3{font-weight:400;font-size:22px;letter-spacing:3px;color:#ffd166;margin:0 0 10px}
+#fbHs form{display:flex;gap:8px;max-width:420px;margin:0 auto}
+#fbHs input{flex:1;min-width:0;font-family:inherit;font-size:22px;letter-spacing:1px;color:#e8f1ff;background:rgba(5,12,26,.92);border:2px solid #ffd166;padding:6px 10px 4px;outline:none}
+#fbHs button{font-family:inherit;font-size:20px;letter-spacing:2px;color:#2a1a00;background:#ffd166;border:0;padding:6px 14px;cursor:pointer}
+#fbHs p{margin:8px 0 0;font-size:16px;letter-spacing:1px;color:#ff9f43;min-height:18px}
+</style>
+<script>
+(function(){
+  var API='https://firebytes.suryasreenivasan0.workers.dev', GAME='krillion', best=null;
+  var line=document.createElement('div'); line.id='fbToday'; var st=document.getElementById('start'); if(st) st.appendChild(line);
+  function paint(){ line.textContent = best ? "TODAY'S #1 · " + best.name.toUpperCase() + ' · ' + best.score : 'NO SCORE TODAY YET · BE THE FIRST'; }
+  function load(){ return fetch(API+'/api/scores',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){ best=(j.scores||{})[GAME]||null; paint(); }).catch(function(){}); }
+  load();
+  var res=document.getElementById('results'), shown=false;
+  new MutationObserver(function(){
+    var open=!res.classList.contains('hide');
+    if(open && !shown){ shown=true; offer(); } else if(!open){ shown=false; var o=document.getElementById('fbHs'); if(o) o.remove(); }
+  }).observe(res,{attributes:true,attributeFilter:['class']});
+  function offer(){
+    var mine=typeof score==='number'?score:0; if(!(mine>0)) return;
+    load().then(function(){
+      if(best && best.score>=mine) return;
+      var box=document.createElement('div'); box.id='fbHs'; box.className='pf';
+      box.innerHTML='<h3>&#9733; TODAY\'S DEEPEST DIVE &#9733;</h3><form><input maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off"><button type="submit">SAVE</button></form><p></p>';
+      var hero=res.querySelector('.r-hero'); hero.parentNode.insertBefore(box, hero.nextSibling);
+      var f=box.querySelector('form'), inp=box.querySelector('input'), msg=box.querySelector('p'), btn=box.querySelector('button');
+      setTimeout(function(){inp.focus();},80);
+      f.addEventListener('submit',function(e){
+        e.preventDefault(); var name=inp.value.trim(); if(!name){msg.textContent='Type a name first.';return;}
+        btn.disabled=true; msg.textContent='Saving...';
+        fetch(API+'/api/scores/'+GAME,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({score:mine,name:name})})
+          .then(function(r){return r.json().then(function(j){return {ok:r.ok,status:r.status,j:j};});})
+          .then(function(x){
+            if(x.ok){ best=x.j.best; paint(); box.innerHTML='<h3>&#9733; YOU\'RE TODAY\'S #1 &#9733;</h3><p style="color:#e8f1ff"></p>'; box.querySelector('p').textContent=best.name+' · '+best.score+' points'; return; }
+            if(x.status===409&&x.j.best){ best=x.j.best; paint(); box.innerHTML='<p></p>'; box.querySelector('p').textContent=best.name+' just beat you with '+best.score+'.'; return; }
+            btn.disabled=false; msg.textContent=x.j.error||'Could not save that. Try again.';
+          }).catch(function(){ btn.disabled=false; msg.textContent='Could not reach the scoreboard. Try again.'; });
+      });
+    });
+  }
+})();
+</script>
+<script>try{if(/firebytes32734\.com$/.test(location.hostname)&&navigator.sendBeacon)navigator.sendBeacon("https://firebytes.suryasreenivasan0.workers.dev/api/hit",JSON.stringify({path:location.pathname,ref:document.referrer||""}))}catch(e){}</script>
 </body>
 </html>

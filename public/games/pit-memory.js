@@ -10,6 +10,7 @@
   var KEY = 'fb-arcade-pit-memory-pts', best = 0;
   try { best = +localStorage.getItem(KEY) || 0; } catch (e) {}
   bestEl.textContent = best || '–';
+  Arcade.showToday('pit-memory');
   var ALL = Object.keys(Arcade.PARTS);
   var ROUNDS = [{ pairs: 6, cols: 4, peek: 1.8, par: 30 }, { pairs: 8, cols: 4, peek: 1.6, par: 45 }, { pairs: 12, cols: 6, peek: 1.4, par: 70 }];
   var round = 0, open = [], found = 0, lock = true, combo = 0, points = 0, secs = 0, timer = null, roundStart = 0;
@@ -96,6 +97,7 @@
     var better = points > best;
     if (better) { best = points; try { localStorage.setItem(KEY, points); } catch (e) {} bestEl.textContent = best; }
     show('Pit organized!', 'All three rounds cleared for ' + points + ' points' + (bonus ? ' (last round time bonus +' + bonus + ')' : '') + '.' + (better ? ' New best!' : ''), 'Play again', startGame);
+    Arcade.claimHighScore('pit-memory', points, overlay);
   }
   function startGame() {
     overlay.hidden = true; round = 0; secs = 0; setPoints(0);
@@ -110,7 +112,7 @@
     overlay.appendChild(b); overlay.hidden = false;
     setTimeout(function () { b.focus(); }, 30);
   }
-  document.addEventListener('keydown', function (e) { if ((e.code === 'Space' || e.code === 'Enter') && !overlay.hidden) { var b = overlay.querySelector('button'); if (b && document.activeElement !== b) { e.preventDefault(); b.click(); } } });
+  document.addEventListener('keydown', function (e) { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if ((e.code === 'Space' || e.code === 'Enter') && !overlay.hidden) { var b = overlay.querySelector('button'); if (b && document.activeElement !== b) { e.preventDefault(); b.click(); } } });
   round = 0; deal(); lock = true; hudText();
   show('Pit Memory', 'Someone dumped the parts bin. You get a quick peek, then the cards flip over. Match every pair across three rounds. Chain matches for a combo and finish fast for a time bonus.', 'Play', startGame);
 })();

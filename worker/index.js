@@ -38,6 +38,43 @@ async function robolystAnnounce(env, title, body, recipientIds, what) {
   return false;
 }
 
+// The Arizona date n days before today, as YYYY-MM-DD.
+function daysAgo(n) {
+  return new Date(Date.now() - n * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Phoenix' });
+}
+
+async function sha256(text) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Games with a daily high score, and the most a real run could plausibly score.
+const SCORE_GAMES = { 'pollen-run': 2000, 'thruster-flight': 5000, 'parts-sort': 50000, 'autonomous-dash': 200000, 'pit-memory': 50000, 'krillion': 700 };
+
+// High-score names are shown to everyone, so keep them clean. Checked after undoing common
+// letter swaps (0 -> o, 1 -> i, $ -> s ...) and squashing repeated letters.
+const BAD_ROOTS = ['fuck', 'fuk', 'fck', 'shit', 'bitch', 'cunt', 'dick', 'pussy', 'asshole', 'bastard', 'slut', 'whore', 'faggot',
+  'nigg', 'retard', 'porn', 'penis', 'vagina', 'boob', 'titty', 'jizz', 'piss', 'wank', 'twat', 'nazi', 'hitler', 'kkk', 'chink',
+  'kike', 'tranny', 'molest', 'pedophile', 'horny', 'dildo', 'semen', 'nude', 'naked', 'stfu', 'gtfo', 'wtf', 'killyourself',
+  'suicide', 'damn', 'bollock', 'douche', 'skank', 'milf', 'negro', 'wetback', 'beaner', 'shlong', 'cumshot', 'blowjob', 'handjob'];
+// Short words that are only a problem on their own (so "Grape", "Torpedo" and "Essex" are fine).
+const BAD_WORDS = ['ass', 'arse', 'tit', 'tits', 'hell', 'butt', 'poop', 'pee', 'balls', 'cum', 'sex', 'sexy', 'anal', 'anus', 'rape',
+  'pedo', 'hoe', 'hoes', 'thot', 'simp', 'spic', 'coon', 'gook', 'cock', 'crap', 'fag', 'dyke', 'kys', 'prick', 'bloody'];
+function cleanName(raw) {
+  const name = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (name.length < 2 || name.length > 16) return { error: 'Pick a name between 2 and 16 characters.' };
+  if (!/^[A-Za-z0-9 ._'-]+$/.test(name)) return { error: 'Use letters, numbers, spaces, dots, dashes or underscores.' };
+  if (!/[A-Za-z]/.test(name)) return { error: 'Your name needs at least one letter.' };
+  const flat = name.toLowerCase().replace(/0/g, 'o').replace(/[1!|]/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's')
+    .replace(/7/g, 't').replace(/8/g, 'b').replace(/9/g, 'g');
+  const squash = (s) => s.replace(/(.)\1+/g, '$1');
+  const joined = flat.replace(/[^a-z]/g, ''), words = flat.split(/[^a-z]+/).filter(Boolean);
+  const hit = BAD_ROOTS.some((w) => joined.includes(w) || squash(joined).includes(w))
+    || words.some((w) => BAD_WORDS.includes(w) || BAD_WORDS.includes(squash(w)) || BAD_WORDS.includes(w.replace(/s$/, '')));
+  if (hit) return { error: 'Keep it friendly. Try a different name.' };
+  return { name };
+}
+
 const canApprove = (who) => who.role === 'captain' || who.role === 'officer';
 
 const ALLOWED_ORIGINS = [
@@ -243,6 +280,65 @@ export class BlogStore extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS announced (id TEXT PRIMARY KEY)');
     this.seedBuiltIn();
     this.removeTakenDown();
+    // Site stats: page views per day and page, and how many different visitors came each day.
+    // A visitor is a one-way hash of their network + browser + the day, so no address is stored
+    // and nobody can be followed from one day to the next.
+    this.sql.exec('CREATE TABLE IF NOT EXISTS views (day TEXT NOT NULL, path TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, path))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS visitors (day TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (day, id))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS sources (day TEXT NOT NULL, host TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, host))');
+    // Today's #1 score for each game (Arizona day), with the name the player picked.
+    this.sql.exec('CREATE TABLE IF NOT EXISTS scores (day TEXT NOT NULL, game TEXT NOT NULL, score INTEGER NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (day, game))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS score_tries (day TEXT NOT NULL, ip TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, ip))');
+  }
+
+  async countVisit(request) {
+    let input = {};
+    try { input = JSON.parse(await request.text()); } catch {}
+    const ua = request.headers.get('User-Agent') || '';
+    if (!ua || /bot|crawl|spider|slurp|preview|headless|lighthouse/i.test(ua)) return;
+    let path = typeof input.path === 'string' ? input.path.replace(/(index)?\.html$/, '').replace(/\/+$/, '') || '/' : '';
+    if (!/^\/[a-z0-9\-\/]{0,60}$/i.test(path) || path === '/stats') return;
+    path = path.toLowerCase();
+    const day = azToday();
+    this.sql.exec('INSERT INTO views (day, path, n) VALUES (?, ?, 1) ON CONFLICT (day, path) DO UPDATE SET n = n + 1', day, path);
+    const id = (await sha256('visitor:' + day + ':' + (request.headers.get('CF-Connecting-IP') || '') + ':' + ua)).slice(0, 24);
+    this.sql.exec('INSERT OR IGNORE INTO visitors (day, id) VALUES (?, ?)', day, id);
+    let host = '';
+    try { host = new URL(String(input.ref || '')).hostname.replace(/^www\./, '').toLowerCase(); } catch {}
+    if (host && !/firebytes32734\.com$/.test(host) && /^[a-z0-9.\-]{1,80}$/.test(host)) {
+      this.sql.exec('INSERT INTO sources (day, host, n) VALUES (?, ?, 1) ON CONFLICT (day, host) DO UPDATE SET n = n + 1', day, host);
+    }
+    // Visitor hashes are only needed to count the day; drop old ones.
+    if (Math.random() < 0.02) this.sql.exec('DELETE FROM visitors WHERE day < ?', daysAgo(100));
+  }
+
+  statsReport() {
+    const today = azToday(), since = daysAgo(29);
+    const byDay = {};
+    for (let i = 29; i >= 0; i--) byDay[daysAgo(i)] = { views: 0, visitors: 0 };
+    for (const r of this.sql.exec('SELECT day, SUM(n) AS v FROM views WHERE day >= ? GROUP BY day', since).toArray()) if (byDay[r.day]) byDay[r.day].views = r.v;
+    for (const r of this.sql.exec('SELECT day, COUNT(*) AS v FROM visitors WHERE day >= ? GROUP BY day', since).toArray()) if (byDay[r.day]) byDay[r.day].visitors = r.v;
+    const sum = (from) => this.sql.exec('SELECT COALESCE(SUM(n), 0) AS v FROM views WHERE day >= ?', from).toArray()[0].v;
+    const people = (from) => this.sql.exec('SELECT COUNT(*) AS v FROM visitors WHERE day >= ?', from).toArray()[0].v;
+    return {
+      today,
+      totals: {
+        today: { views: sum(today), visitors: people(today) },
+        week: { views: sum(daysAgo(6)), visitors: people(daysAgo(6)) },
+        month: { views: sum(since), visitors: people(since) },
+        allTime: { views: this.sql.exec('SELECT COALESCE(SUM(n), 0) AS v FROM views').toArray()[0].v },
+      },
+      days: Object.entries(byDay).map(([day, v]) => ({ day, ...v })),
+      pages: this.sql.exec('SELECT path, SUM(n) AS views FROM views WHERE day >= ? GROUP BY path ORDER BY views DESC LIMIT 25', since).toArray(),
+      sources: this.sql.exec('SELECT host, SUM(n) AS visits FROM sources WHERE day >= ? GROUP BY host ORDER BY visits DESC LIMIT 15', since).toArray(),
+      scores: this.todayScores(),
+    };
+  }
+
+  todayScores() {
+    const out = {};
+    for (const r of this.sql.exec('SELECT game, score, name FROM scores WHERE day = ?', azToday()).toArray()) out[r.game] = { score: r.score, name: r.name };
+    return out;
   }
 
   // Built-in posts that were taken off the blog (by their old address). Removed along with their photos and likes.
@@ -333,6 +429,47 @@ export class BlogStore extends DurableObject {
     if (request.method === 'POST' && parts[1] === 'internal' && parts[2] === 'notify') {
       await this.notifyDue();
       return json({ ok: true });
+    }
+
+    // A page view from the website (sent with navigator.sendBeacon from site.js).
+    if (request.method === 'POST' && parts[1] === 'hit') {
+      await this.countVisit(request);
+      return new Response(null, { status: 204 });
+    }
+
+    // Site stats, for officers and captains.
+    if (request.method === 'GET' && parts[1] === 'stats') {
+      const who = await memberFor(request);
+      if (!who) return json({ error: 'That posting key is not valid.' }, 401);
+      if (!canApprove(who)) return json({ error: 'Only officers and captains can see site stats.' }, 403);
+      return json(this.statsReport());
+    }
+
+    // Today's #1 score for every game.
+    if (request.method === 'GET' && parts[1] === 'scores' && parts.length === 2) {
+      return json({ day: azToday(), scores: this.todayScores() }, 200, { 'Cache-Control': 'public, max-age=10' });
+    }
+
+    // Claim today's #1 for a game: { score, name }. Only accepted if it beats the current #1.
+    if (request.method === 'POST' && parts[1] === 'scores' && parts[2] && parts.length === 3) {
+      const game = parts[2];
+      if (!SCORE_GAMES[game]) return json({ error: 'Unknown game.' }, 404);
+      let input;
+      try { input = await request.json(); } catch { return json({ error: 'Could not read that.' }, 400); }
+      const score = Number(input.score);
+      if (!Number.isInteger(score) || score <= 0 || score > SCORE_GAMES[game]) return json({ error: 'That score does not look right.' }, 400);
+      const checked = cleanName(input.name);
+      if (checked.error) return json({ error: checked.error }, 400);
+      const day = azToday();
+      const ip = (await sha256('scores:' + day + ':' + (request.headers.get('CF-Connecting-IP') || ''))).slice(0, 24);
+      const tries = (this.sql.exec('SELECT n FROM score_tries WHERE day = ? AND ip = ?', day, ip).toArray()[0] || { n: 0 }).n;
+      if (tries >= 60) return json({ error: 'Too many high scores from this network today.' }, 429);
+      this.sql.exec('INSERT INTO score_tries (day, ip, n) VALUES (?, ?, 1) ON CONFLICT (day, ip) DO UPDATE SET n = n + 1', day, ip);
+      const cur = this.sql.exec('SELECT score, name FROM scores WHERE day = ? AND game = ?', day, game).toArray()[0];
+      if (cur && cur.score >= score) return json({ error: 'Someone beat that score already today.', best: cur }, 409);
+      this.sql.exec('INSERT OR REPLACE INTO scores (day, game, score, name, at) VALUES (?, ?, ?, ?, ?)', day, game, score, checked.name, Date.now());
+      if (Math.random() < 0.05) { this.sql.exec('DELETE FROM score_tries WHERE day < ?', day); }
+      return json({ ok: true, best: { score, name: checked.name } });
     }
 
     // Like or unlike a post, anonymously. client is a random id the reader's browser made.

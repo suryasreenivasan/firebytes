@@ -298,3 +298,13 @@ if (/\.html$/.test(location.pathname)) {
     })
     .catch(function(){ /* leave the cards as they are */ });
 })();
+
+// Count this page view for the team's site stats. No cookies and nothing stored on the device;
+// the stats server keeps only daily totals.
+(function(){
+  try {
+    if (!/firebytes32734\.com$/.test(location.hostname) || !navigator.sendBeacon) return;
+    navigator.sendBeacon('https://firebytes.suryasreenivasan0.workers.dev/api/hit',
+      JSON.stringify({ path: location.pathname, ref: document.referrer || '' }));
+  } catch (e) {}
+})();

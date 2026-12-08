@@ -120,3 +120,14 @@
 .arcade-feature:hover .arcade-feature-btn{background:#173a5e}
 .arcade-more{margin:0 0 18px;font-size:1.3rem}
 @media (max-width:820px){.arcade-feature{grid-template-columns:1fr}.arcade-feature canvas{min-height:0;aspect-ratio:16/10;height:auto}.arcade-feature-text{padding:24px}}
+
+/* Today's #1 score */
+.game-scores .today-best b{color:#ffd166;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:bottom}
+.game-scores{flex-wrap:wrap}
+.hs-form{margin:4px auto 16px;max-width:340px;width:100%}
+.hs-title{color:#ffd166;font-weight:700;margin:0 0 10px}
+.hs-row{display:flex;gap:8px}
+.hs-row input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,209,102,.55);background:rgba(0,0,0,.45);color:#fff;font:inherit;font-size:1rem}
+.hs-row input:focus{outline:2px solid #ffd166;outline-offset:1px}
+.hs-row .btn{padding:10px 16px}
+.hs-msg{margin:8px 0 0;color:#ffb4a8;font-size:.9rem;min-height:1em}

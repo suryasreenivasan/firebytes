@@ -8,6 +8,56 @@
   function best(key) { try { return +localStorage.getItem('fb-arcade-' + key) || 0; } catch (e) { return 0; } }
   function saveBest(key, v) { try { localStorage.setItem('fb-arcade-' + key, v); } catch (e) {} }
 
+  // ---- Today's #1: one high score per game per day, kept on the team server with the player's name ----
+  var API = window.FB_API || 'https://firebytes.suryasreenivasan0.workers.dev';
+  var today = {}, views = {};
+  function loadToday() {
+    return fetch(API + '/api/scores', { cache: 'no-store' }).then(function (r) { return r.json(); })
+      .then(function (j) { today = (j && j.scores) || {}; Object.keys(views).forEach(function (k) { views[k](); }); return today; })
+      .catch(function () { return today; });
+  }
+  var loading = loadToday();
+  // Adds a "Today's #1" box next to the score.
+  A.showToday = function (game) {
+    var box = document.querySelector('.game-scores'); if (!box || views[game]) return;
+    var span = document.createElement('span'); span.className = 'today-best';
+    var sm = document.createElement('small'); sm.textContent = "Today's #1"; var b = document.createElement('b'); b.textContent = '–';
+    span.appendChild(sm); span.appendChild(b); box.appendChild(span);
+    views[game] = function () { var t = today[game]; b.textContent = t ? t.score + ' · ' + t.name : '–'; span.title = t ? t.name + ' has the top score today' : 'Nobody has set a score today yet'; };
+    views[game]();
+  };
+  // After a game: if score beats today's #1, ask for a name in the end-of-game box.
+  A.claimHighScore = function (game, score, overlay) {
+    if (!(score > 0)) return;
+    loading = loadToday();
+    loading.then(function () {
+      var t = today[game]; if (t && t.score >= score) return;
+      if (overlay.hidden || overlay.querySelector('.hs-form')) return;
+      var form = document.createElement('form'); form.className = 'hs-form';
+      var p = document.createElement('p'); p.className = 'hs-title'; p.textContent = "🏆 That's today's highest score! Put your name on it.";
+      var row = document.createElement('div'); row.className = 'hs-row';
+      var input = document.createElement('input'); input.type = 'text'; input.maxLength = 16; input.placeholder = 'Your name'; input.autocomplete = 'off'; input.setAttribute('aria-label', 'Your name');
+      var save = document.createElement('button'); save.type = 'submit'; save.className = 'btn'; save.textContent = 'Save';
+      var msg = document.createElement('p'); msg.className = 'hs-msg';
+      row.appendChild(input); row.appendChild(save); form.appendChild(p); form.appendChild(row); form.appendChild(msg);
+      var again = overlay.querySelector('button'); overlay.insertBefore(form, again);
+      setTimeout(function () { input.focus(); }, 60);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var name = input.value.trim(); if (!name) { msg.textContent = 'Type a name first.'; return; }
+        save.disabled = true; msg.textContent = 'Saving…';
+        fetch(API + '/api/scores/' + game, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ score: score, name: name }) })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+          .then(function (res) {
+            if (res.ok) { today[game] = res.j.best; if (views[game]) views[game](); form.innerHTML = ''; var done = document.createElement('p'); done.className = 'hs-title'; done.textContent = "You're today's #1, " + res.j.best.name + '!'; form.appendChild(done); if (again) again.focus(); return; }
+            if (res.status === 409 && res.j.best) { today[game] = res.j.best; if (views[game]) views[game](); form.innerHTML = ''; var lost = document.createElement('p'); lost.className = 'hs-msg'; lost.textContent = res.j.best.name + ' just beat you to it with ' + res.j.best.score + '.'; form.appendChild(lost); return; }
+            save.disabled = false; msg.textContent = res.j.error || 'Could not save that. Try again.';
+          })
+          .catch(function () { save.disabled = false; msg.textContent = 'Could not reach the scoreboard. Try again.'; });
+      });
+    });
+  };
+
   // cfg: key, width, height, title, intro, start(g), update(g, dt), draw(g, ctx), key(g, name), tap(g, x, y), swipe(g, dir), lowerIsBetter
   A.game = function (cfg) {
     var stage = document.getElementById('stage');
@@ -30,7 +80,9 @@
       var better = cfg.lowerIsBetter ? (g.score > 0 && (!bestScore || g.score < bestScore)) : g.score > bestScore;
       if (better) { bestScore = g.score; saveBest(cfg.key, g.score); showBest(); }
       overlayShow(title || 'Game over', (text || ('Score: ' + g.score)) + (better ? ' · New best!' : ''), 'Play again');
+      if (!cfg.lowerIsBetter) A.claimHighScore(cfg.key, g.score, overlay);
     };
+    if (!cfg.lowerIsBetter) A.showToday(cfg.key);
     function overlayShow(title, text, button) {
       overlay.innerHTML = '';
       var h = document.createElement('h2'); h.textContent = title; overlay.appendChild(h);
