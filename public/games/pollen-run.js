@@ -1,8 +1,9 @@
 // Pollen Run: drive The Phoenix around the BIOBUZZ field collecting pollen. Every ball you carry trails behind you.
 // Don't hit the wall, your own trail, or the other team's robot. The HIVE stands on four corner legs: you can drive
-// under it, but the legs (striped pads) are solid. Drive under the RED side to launch your trail into the red CELL:
-// six balls tip it for +20, and every three of your tips earns a POLLINATOR ranking point.
-// After a while a rival robot drives in, collects pollen and shoots it into the blue HIVE. Six shots tip the HIVE
+// under it, but the legs (striped pads) are solid. Drive under the RED side to launch your trail into the red CELL.
+// Like the real HIVE it tips at the weight of 8 POLLEN (NECTAR weighs about 1.67x as much) for +20.
+// 4 tips earns the first POLLINATOR ranking point and 7 tips the second (Competition Manual, Table 10-2).
+// After a while a rival robot drives in, collects pollen and shoots it into the blue HIVE. Eight shots tip the HIVE
 // and seven pollen spill out, then the rival leaves. NECTAR shows up next to the HIVE for bonus points.
 (function () {
   var N = 18, T = 34, WALL = 14, SIDE = 64;          // 18x18 grid = 6x6 field tiles, 3 cells per tile
@@ -14,7 +15,7 @@
   var STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   var TEAMS = ['1107', '4466', '9779', '16236', '23014', '11115', '7477', '18438'];
   var ENTRY = { x: 17, y: 13 };                        // the rival comes in next to the blue LOADING ZONE
-  var RIVAL_FIRST = 8, RIVAL_AGAIN = 10, TIP_AT = 6, SPILL = 7, NECTAR_SPILL = 3, TIP_POINTS = 20, TIPS_PER_RP = 3;
+  var RIVAL_FIRST = 8, RIVAL_AGAIN = 10, TIP_AT = 8, SPILL = 7, NECTAR_SPILL = 3, TIP_POINTS = 20, RP_TIPS = [4, 7], NECTAR_W = 5 / 3;
   var fx = Arcade.fx(), bg = null;
 
   // The HIVE's legs: solid cells at its four corners. Everything else under the HIVE is open.
@@ -132,15 +133,16 @@
     for (var i = d.shots.length - 1; i >= 0; i--) {
       var s = d.shots[i]; s.p += dt / 0.6;
       if (s.p >= 1 && s.team === 'red') {
-        d.shots.splice(i, 1); d.red.n++;
+        d.shots.splice(i, 1); d.red.n += s.w || 1;
         fx.burst(s.x1, s.y1, '#ff4b4b', 10, 110); d.hive.wobble = Math.max(d.hive.wobble || 0, 0.3);
-        if (d.red.n >= TIP_AT && !d.red.tipping) {
+        if (d.red.n >= TIP_AT - 0.01 && !d.red.tipping) {
           d.red.tipping = true; d.red.tipT = 0; d.red.from = d.red.tip; d.red.tips++; d.hive.wobble = 1.2; d.crash = performance.now();
           g.setScore(g.score + TIP_POINTS);
           fx.pop(HR.x + HR.w * 0.26, HR.y - 10, 'RED HIVE TIPPED! +' + TIP_POINTS, '#ff4b4b');
-          if (d.red.tips % TIPS_PER_RP === 0) {
+          var tier = RP_TIPS.indexOf(d.red.tips);
+          if (tier >= 0) {
             d.rp++; d.rpFlash = 1.6;
-            fx.pop(HR.x + HR.w / 2, HR.y + HR.h + 24, 'POLLINATOR RANKING POINT!', '#ffe066');
+            fx.pop(HR.x + HR.w / 2, HR.y + HR.h + 24, 'POLLINATOR ' + (tier + 1) + ' RP!', '#ffe066');
           }
         }
         continue;
@@ -203,14 +205,14 @@
 
   Arcade.game({
     key: 'pollen-run', width: W, height: H,
-    title: 'Pollen Run', intro: 'Drive The Phoenix around the BIOBUZZ field and collect pollen. Every ball you pick up trails behind the robot. Drive under the red side of the hive to launch your trail into it. Six balls tip it for +20, and every three tips earns a Pollinator ranking point. Watch the striped corner legs, and stay out of the blue team\'s way when they come in to shoot. Hit the wall, a leg, their robot or your own trail and the match is over.',
+    title: 'Pollen Run', intro: 'Drive The Phoenix around the BIOBUZZ field and collect pollen. Every ball you pick up trails behind the robot. Drive under the red side of the hive to launch your trail into it. Eight pollen tip it for +20 (nectar is heavier, so it counts for more). Four tips earns a Pollinator ranking point and seven earns a second. Watch the striped corner legs, and stay out of the blue team\'s way when they come in to shoot. Hit the wall, a leg, their robot or your own trail and the match is over.',
     start: function (g) {
       var body = [{ x: 4, y: 14 }, { x: 3, y: 14 }, { x: 2, y: 14 }];
       g.data = {
         body: body, prev: body.map(function (c) { return { x: c.x, y: c.y }; }), dir: 'right', prevDir: 'right', queue: [], step: 0, speed: 7,
         nectar: null, nectarT: 0, eaten: 0, flash: 0, roll: 0, ghost: null, crash: 0,
         extra: [], rival: null, nextRival: RIVAL_FIRST, shots: [], hive: { blue: 0, tip: 0, tipping: false, tipped: false, nectar: 3 },
-        red: { n: 0, tip: 0, tipping: false, tipT: 0, from: 0, tips: 0 }, rp: 0, rpFlash: 0, carried: 0
+        red: { n: 0, tip: 0, tipping: false, tipT: 0, from: 0, tips: 0 }, rp: 0, rpFlash: 0, carried: 0, load: []
       };
       g.data.pollen = free(g.data);
       fx.clear();
@@ -244,28 +246,28 @@
         var grow = false;
         d.ghost = null;
         if (same(n, d.pollen)) {
-          grow = true; d.eaten++; d.carried++; g.setScore(g.score + 1);
+          grow = true; d.eaten++; d.carried++; d.load.push(1); g.setScore(g.score + 1);
           d.ghost = { x: n.x, y: n.y, kind: 'pollen' };
           d.pollen = free(d); d.speed = Math.min(14, d.speed + 0.22);
           if (!d.nectar && d.eaten % 5 === 0) { var sp = aroundHive(d, 1); d.nectar = sp.length ? Arcade.pick(sp) : free(d); d.nectar.color = Math.random() < 0.5 ? 'red' : 'blue'; d.nectarT = 7; }
         }
         for (var e = d.extra.length - 1; e >= 0; e--) if (!d.extra[e].fly && same(d.extra[e], n)) {
-          var it = d.extra.splice(e, 1)[0]; grow = true; d.carried++;
+          var it = d.extra.splice(e, 1)[0]; grow = true; d.carried++; d.load.push(it.kind === 'nectar' ? NECTAR_W : 1);
           if (it.kind === 'nectar') { g.setScore(g.score + 5); d.ghost = { x: n.x, y: n.y, kind: 'blue' }; d.flash = 0.35; }
           else { d.eaten++; g.setScore(g.score + 1); d.ghost = { x: n.x, y: n.y, kind: 'pollen' }; }
         }
         if (d.nectar && same(n, d.nectar)) {
-          grow = true; d.carried++; g.setScore(g.score + 5); d.ghost = { x: n.x, y: n.y, kind: d.nectar.color }; d.nectar = null; d.flash = 0.35;
+          grow = true; d.carried++; d.load.push(NECTAR_W); g.setScore(g.score + 5); d.ghost = { x: n.x, y: n.y, kind: d.nectar.color }; d.nectar = null; d.flash = 0.35;
         }
         if (!grow) d.body.pop();
         d.prev = d.body.map(function (c, i) { return old[Math.min(i, old.length - 1)]; });
         d.prev[0] = old[0];
         // Under the red side of the HIVE: launch the trail you collected into the red CELL
-        var load = Math.min(d.carried, d.body.length - 3, 6);
+        var load = Math.min(d.carried, d.body.length - 3, 8);
         if (underRed(n.x, n.y) && load > 0 && !d.red.tipping) {
           for (var q = 0; q < load; q++) {
             var tc = d.body.pop(); d.prev.pop();
-            d.shots.push({ team: 'red', x0: cx(tc.x), y0: cy(tc.y), x1: HR.x + HR.w * 0.26, y1: HR.y + HR.h * 0.3, p: -q * 0.12 });
+            d.shots.push({ team: 'red', w: d.load.shift() || 1, x0: cx(tc.x), y0: cy(tc.y), x1: HR.x + HR.w * 0.26, y1: HR.y + HR.h * 0.3, p: -q * 0.12 });
           }
           d.carried -= load;
           fx.pop(cx(n.x), cy(n.y) - 16, 'LAUNCH x' + load, '#ff8a8a');
@@ -372,10 +374,10 @@
       var px = 6, py = FY + 6, pw = SIDE - 12;
       ctx.fillStyle = d.rpFlash ? 'rgba(255,224,102,' + (0.25 + 0.25 * Math.sin(t * 20)) + ')' : 'rgba(0,0,0,.45)'; Arcade.rr(ctx, px, py, pw, 82, 8); ctx.fill();
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffb4b4';
-      ctx.font = '700 9px "Space Grotesk", Inter, sans-serif'; ctx.fillText('TIPS', px + pw / 2, py + 12);
-      for (var pi = 0; pi < TIPS_PER_RP; pi++) {
-        ctx.fillStyle = pi < d.red.tips % TIPS_PER_RP ? '#ff4b4b' : 'rgba(255,255,255,.16)';
-        ctx.beginPath(); ctx.arc(px + pw / 2 + (pi - 1) * 13, py + 27, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '700 9px "Space Grotesk", Inter, sans-serif'; ctx.fillText('TIPS ' + d.red.tips + '/' + (d.red.tips < 4 ? 4 : 7), px + pw / 2, py + 12);
+      for (var pi = 0; pi < 7; pi++) {
+        ctx.fillStyle = pi < d.red.tips ? '#ff4b4b' : 'rgba(255,255,255,.16)';
+        ctx.beginPath(); ctx.arc(px + 8 + pi * 6.6 + (pi >= 4 ? 2 : 0), py + 27, 2.6, 0, Math.PI * 2); ctx.fill();
       }
       ctx.fillStyle = '#ffe066'; ctx.font = '700 9px "Space Grotesk", Inter, sans-serif'; ctx.fillText('POLLINATOR', px + pw / 2, py + 46);
       ctx.font = '700 20px "Space Grotesk", Inter, sans-serif'; ctx.fillText(d.rp + ' RP', px + pw / 2, py + 66);
