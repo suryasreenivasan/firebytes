@@ -1,7 +1,7 @@
 // Pollen Run: a 2v2 BIOBUZZ match. You drive The Phoenix with an AI red partner against two AI blue robots,
 // scored with the real point values from the 2026-27 Competition Manual (Table 10-2).
-// - Program the whole 30 second AUTO, then 2:00 of TELEOP. Robots start touching the wall on their own side
-//   with 4 pre-loaded POLLEN (G304). You can carry as much as you like; the AI robots stick to 4 (G407).
+// - Program AUTO: 60 moves, one every 0.5 s for all robots, then 2:00 of TELEOP. Robots start touching the wall on their own side
+//   with 4 pre-loaded POLLEN (G304). Nobody can carry more than 4 (G407). 40 POLLEN total (10.3.1).
 // - Drive under the red side of the HIVE to LAUNCH. It tips at the weight of 8 POLLEN (5 NECTAR or 3 + 3 also
 //   work) for 20, and everything inside rolls out, including the 3 NECTAR it starts with.
 // - Your human player has 5 red NECTAR. Each red tip lets them add one through the LOADING ZONE, and with 1:00
@@ -20,7 +20,7 @@
   var STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   var TEAMS = ['1107', '4466', '9779', '16236', '23014', '11115', '7477', '18438'];
   var TIP_AT = 8, TIP_POINTS = 20, RP_TIPS = [4, 7], NECTAR_W = 5 / 3, CAP = 4;
-  var AUTO_MAX = 30, TELEOP = 120, PLAN_MAX = 225, SPEED = 7.5, FOUL = 5, BOTTOM_NECTAR = 5, FLOWER_BALL = 2, CELL_BALL = 2, LEAVE = 3, PARK = 5, BANK = 5, FLOWER_CAP = 8;
+  var AUTO_MAX = 30, TELEOP = 120, AUTO_SPEED = 2, PLAN_MAX = AUTO_MAX * AUTO_SPEED, BOT_SPEED = 3.9, SPEED = 7.5, FOUL = 5, BOTTOM_NECTAR = 5, FLOWER_BALL = 2, CELL_BALL = 2, LEAVE = 3, PARK = 5, BANK = 5, FLOWER_CAP = 8;
   var START = { x: 0, y: 7 };   // touching the wall on the red side, out of the LOADING ZONE and away from FLOWERS (G304)
   var LZ = { red: [{ x: 0, y: 3 }, { x: 0, y: 4 }, { x: 0, y: 5 }], blue: [{ x: 17, y: 12 }, { x: 17, y: 13 }, { x: 17, y: 14 }] };
   function inLZ(team, c) { return LZ[team].some(function (z) { return same(z, c); }); }
@@ -110,13 +110,14 @@
     d.plan.push(k); d.planCells.push(n);
   }
   function runAuto(g, d) {
-    d.phase = 'auto'; d.clock = 0; d.stopped = !d.plan.length; d.step = 0;
+    d.phase = 'auto'; d.clock = 0; d.stopped = !d.plan.length; d.step = 0; d.speed = AUTO_SPEED;   // one move every 0.5 s
     fx.pop(W / 2, FY + 60, 'AUTO!', '#ffe066');
   }
   function startTeleop(g, d) {
     if (inLZ('red', d.body[0])) fx.pop(cx(d.body[0].x) + 30, cy(d.body[0].y) - 20, 'AUTO PARK +' + addPts(g, d, 'red', PARK), '#ff8a8a');
     d.bots.forEach(function (b) { if (inLZ(b.team, b.cell)) { addPts(g, d, b.team, PARK); fx.pop(cx(b.cell.x), cy(b.cell.y) - 20, 'AUTO PARK +' + PARK, b.team === 'red' ? '#ff8a8a' : '#8ab8ff'); } });
-    d.phase = 'teleop'; d.clock = TELEOP; d.stopped = true; d.queue = []; d.plan = [];
+    d.phase = 'teleop'; d.clock = TELEOP; d.stopped = true; d.queue = []; d.plan = []; d.speed = SPEED;
+    d.bots.forEach(function (b) { b.parking = false; });
     fx.pop(W / 2, FY + 60, 'TELEOP  2:00', '#ffe066');
   }
   function finish(g, d) {
@@ -211,9 +212,14 @@
   function hiveOf(d, team) { return team === 'red' ? d.red : d.hive; }
   function need(d, team) { var h = hiveOf(d, team); return h.tipping ? 0 : TIP_AT - h.n - h.pending; }
   function claimedBy(d, me, x, y) { return d.bots.some(function (o) { return o !== me && o.team === me.team && o.goal && o.goal.x === x && o.goal.y === y; }); }
+  function botSpeed(d) { return d.phase === 'auto' ? AUTO_SPEED : BOT_SPEED; }
+  function timeLeft(d) { return d.phase === 'auto' ? AUTO_MAX - d.clock : d.clock; }
+  function parkDist(b) { return Math.min.apply(null, LZ[b.team].map(function (z) { return Math.abs(z.x - b.cell.x) + Math.abs(z.y - b.cell.y); })); }
   function botGoal(d, b) {
-    var team = b.team, nPollen = b.carry.filter(function (k) { return k === 'pollen'; }).length, hasNectar = b.carry.indexOf(team) >= 0;
-    if ((d.phase === 'auto' && d.clock >= AUTO_MAX - 4) || (d.phase === 'teleop' && d.clock < 8)) return { mode: 'park', fn: function (x, y) { return inLZ(team, { x: x, y: y }); } };
+    var team = b.team, nPollen = b.carry.filter(function (k) { return k === 'pollen'; }).length, hasNectar = b.carry.indexOf(team) >= 0, full = b.carry.length >= CAP;
+    // Head for the LOADING ZONE in time to PARK (end of AUTO and end of the match), from how far away it is
+    var parkBy = parkDist(b) * 1.4 / botSpeed(d) + 1.5;
+    if (b.parking || timeLeft(d) < parkBy && (d.phase === 'auto' || d.clock < 20)) { b.parking = true; return { mode: 'park', fn: function (x, y) { return inLZ(team, { x: x, y: y }) && !d.bots.some(function (o) { return o !== b && same(o.cell, { x: x, y: y }); }); } }; }
     if (lastMin(d) && hasNectar) {
       var best = -1, bestV = -1e9;
       d.flowers.forEach(function (f, i) {
@@ -225,30 +231,48 @@
       if (best >= 0) { b.flower = best; return { mode: 'flower', fn: function (x, y) { return flowerAt(x, y) === best; } }; }
     }
     b.flower = -1;
-    if (lastMin(d) && !hasNectar && d.extra.some(function (p) { return p.kind === 'nectar' && p.color === team && p.fly <= 0; }))
+    if (lastMin(d) && !hasNectar && !full && d.extra.some(function (p) { return p.kind === 'nectar' && p.color === team && p.fly <= 0; }))
       return { mode: 'nectar', fn: function (x, y) { return looseAt(d, x, y, 'nectar', team) >= 0 && !claimedBy(d, b, x, y); } };
+    // Last minute: POLLEN is worth 2 apiece in a FLOWER you own
+    if (lastMin(d) && nPollen && (full || !d.extra.some(function (p) { return p.kind === 'pollen' && p.fly <= 0; }))) {
+      var mine = [0, 1, 2, 3].filter(function (i) { return owner(d.flowers[i]) === team && d.flowers[i].stack.length < FLOWER_CAP; });
+      if (mine.length) return { mode: 'feed', fn: function (x, y) { return mine.indexOf(flowerAt(x, y)) >= 0; } };
+    }
     var nd = need(d, team);
-    if (nPollen >= CAP || (nPollen && nPollen >= nd && nd > 0)) return { mode: 'shoot', fn: function (x, y) { return shootSpot(team, x, y); } };
-    var collect = { mode: 'collect', fn: function (x, y) { return (looseAt(d, x, y, 'pollen') >= 0 || flowerPollen(d, x, y)) && !claimedBy(d, b, x, y); } };
-    return collect;
+    if ((full && nPollen) || (nPollen && nPollen >= nd && nd > 0)) return { mode: 'shoot', fn: function (x, y) { return shootSpot(team, x, y); } };
+    if (full) return { mode: 'hold', fn: function () { return true; } };   // holding NECTAR with nowhere to put it: wait
+    // Collect: FLOWERS first early in the match (that's where most POLLEN starts), then loose POLLEN
+    var fromFlowers = !lastMin(d) && d.flowers.some(function (f, i) { return f.stack[f.stack.length - 1] === 'pollen' && !d.bots.some(function (o) { return o !== b && o.team === team && o.goal && flowerAt(o.goal.x, o.goal.y) === i; }); });
+    if (fromFlowers && b.flowerTry !== false) return { mode: 'collect', fn: function (x, y) { var i = flowerAt(x, y); return i >= 0 && d.flowers[i].stack[d.flowers[i].stack.length - 1] === 'pollen' && !claimedBy(d, b, x, y); } };
+    return { mode: 'collect', fn: function (x, y) { return looseAt(d, x, y, 'pollen') >= 0 && !claimedBy(d, b, x, y); } };
   }
   function botStep(g, d, b) {
     var goal = botGoal(d, b), blocked = botBlocked(d, b);
     b.mode = goal.mode;
-    var here = goal.fn(b.cell.x, b.cell.y);
-    if (here) {
-      b.goal = null;
+    if (goal.fn(b.cell.x, b.cell.y)) {
+      b.goal = { x: b.cell.x, y: b.cell.y };
       if (goal.mode === 'shoot') { b.shooting = true; b.shootT = 0.3; b.faceV = b.team === 'red' ? [1, 0] : [-1, 0]; return null; }
+      var fi = flowerAt(b.cell.x, b.cell.y);
       if (goal.mode === 'flower') {
-        var fi = flowerAt(b.cell.x, b.cell.y), f = d.flowers[fi];
+        var f = d.flowers[fi];
         while (b.carry.indexOf('pollen') >= 0 && f.stack.length < FLOWER_CAP - 1) { b.carry.splice(b.carry.indexOf('pollen'), 1); placeInFlower(d, fi, b.team, 'pollen'); }
         b.carry.splice(b.carry.indexOf(b.team), 1); placeInFlower(d, fi, b.team, b.team);
         return null;
       }
+      if (goal.mode === 'feed') { if (!d.flowers[fi].cool) { b.carry.splice(b.carry.indexOf('pollen'), 1); placeInFlower(d, fi, b.team, 'pollen'); } return null; }
       if (goal.mode === 'park') return null;
+      if (goal.mode === 'hold' || goal.mode === 'nectar' || (goal.mode === 'collect' && fi < 0)) return null;   // it's right here: pick it up next tick
+      if (goal.mode === 'collect' && fi >= 0) { b.faceV = FLOWERS[fi].cells[0].y === 0 ? [0, -1] : FLOWERS[fi].cells[0].y === N - 1 ? [0, 1] : FLOWERS[fi].cells[0].x === 0 ? [-1, 0] : [1, 0]; return null; }   // stay at the FLOWER and pull POLLEN out
     }
     var r = route(b.cell, goal.fn, blocked);
-    if (!r && goal.mode === 'collect' && b.carry.length) r = route(b.cell, function (x, y) { return shootSpot(b.team, x, y); }, blocked);
+    if (!r && goal.mode === 'collect' && b.flowerTry !== false && !lastMin(d)) { b.flowerTry = false; return null; }
+    b.flowerTry = true;
+    if (!r && goal.mode === 'collect' && b.carry.indexOf('pollen') >= 0) r = route(b.cell, function (x, y) { return shootSpot(b.team, x, y); }, blocked);
+    if (!r) {
+      // Only robots in the way: wait (and nudge after a while). Nothing left to do: sit still, or park in the last part of the match.
+      b.blockedOnly = !!route(b.cell, goal.fn, {});
+      if (!b.blockedOnly && d.phase === 'teleop' && d.clock < 30) b.parking = true;
+    }
     b.goal = r ? r.goal : null;
     return r ? r.first : null;
   }
@@ -264,13 +288,13 @@
         d.shots.push({ team: b.team, kind: 'pollen', w: 1, x0: cx(b.cell.x) + (red ? 0.4 : -0.4) * T, y0: cy(b.cell.y), x1: HR.x + HR.w * SIDE_X[b.team], y1: HR.y + HR.h * 0.3, p: 0 });
         return;
       }
-      b.step += dt * b.speed;
+      b.step += dt * botSpeed(d);
       if (b.step < 1) return;
       b.step = 0;
       b.prev = { x: b.cell.x, y: b.cell.y };
       // Pick up whatever is useful right here
       var c = b.cell, i;
-      if (b.carry.length < CAP && b.mode !== 'park') {
+      if (b.carry.length < CAP && !b.parking) {
         if ((i = looseAt(d, c.x, c.y, 'pollen')) >= 0) { d.extra.splice(i, 1); b.carry.push('pollen'); }
         else if (lastMin(d) && b.carry.indexOf(b.team) < 0 && (i = looseAt(d, c.x, c.y, 'nectar', b.team)) >= 0) { d.extra.splice(i, 1); b.carry.push(b.team); }
         else if (flowerPollen(d, c.x, c.y) && takeFromFlower(d, flowerAt(c.x, c.y))) b.carry.push('pollen');
@@ -282,7 +306,7 @@
         if (!b.left) { b.left = true; if (d.phase === 'auto') addPts(g, d, b.team, LEAVE); }
       } else {
         b.moving = false; b.step = 0.5; b.stuck = (b.stuck || 0) + 1;
-        if (b.stuck > 6 && !b.shooting && b.mode !== 'park') {   // wiggle loose if it's boxed in
+        if (b.stuck > 6 && b.blockedOnly && !b.shooting) {   // wiggle loose if it's boxed in
           var bl = botBlocked(d, b), opts = STEPS.map(function (s) { return { x: c.x + s[0], y: c.y + s[1] }; }).filter(function (m) { return inField(m.x, m.y) && !inHive(m.x, m.y) && !bl[key(m.x, m.y)]; });
           if (opts.length) { var m = Arcade.pick(opts); b.faceV = [m.x - c.x, m.y - c.y]; b.cell = m; b.moving = true; b.stuck = 0; }
         }
@@ -379,7 +403,7 @@
 
   var GAME = Arcade.game({
     key: 'pollen-run', width: W, height: H,
-    title: 'Pollen Run', intro: 'A 2v2 BIOBUZZ match with the real point values. You and an AI partner take on two blue robots. Program all 30 seconds of auto, then drive for two minutes. Launch into the red side of the hive: 8 pollen tip it for 20 and everything rolls out. Each tip lets your human player add a red nectar, and with a minute left they can add the rest. Fill the flowers in the last minute, where the top nectar owns the flower, then park in the red zone.',
+    title: 'Pollen Run', intro: 'A 2v2 BIOBUZZ match with the real point values. You and an AI partner take on two blue robots. Program your auto: 60 moves, one every half second. Then drive for two minutes. You can hold 4 balls, like the real rule. Pull pollen out of the flowers, launch into the red side of the hive, and 8 pollen tip it for 20. Each tip lets your human player add a red nectar. Fill the flowers in the last minute, where the top nectar owns the flower, then park in the red zone.',
     start: function (g) {
       // The Phoenix starts against the red wall with its 4 pre-loaded POLLEN
       var body = [{ x: START.x, y: START.y }, { x: 0, y: 8 }, { x: 0, y: 9 }, { x: 0, y: 10 }, { x: 1, y: 10 }];
@@ -436,7 +460,7 @@
         if (!d.left) { d.left = true; if (d.phase === 'auto') fx.pop(cx(h.x), cy(h.y) - 20, 'LEAVE +' + addPts(g, d, 'red', LEAVE), '#ff8a8a'); }
         var old = d.body.map(function (c) { return { x: c.x, y: c.y }; });
         d.body.unshift(n);
-        var grow = false, full = false;   // you can carry as many as you like
+        var grow = false, full = d.trail.length >= CAP;   // G407: no more than 4 at a time
         d.ghost = null;
         var take = function (kind) { grow = true; d.trail.unshift(kind); d.ghost = { x: n.x, y: n.y, kind: kind }; };
         var fi = flowerAt(n.x, n.y), loose = false;
@@ -447,6 +471,8 @@
         }
         // FLOWER: before the last minute you can take its POLLEN out
         if (!grow && !full && fi >= 0 && !lastMin(d) && !d.flowers[fi].cool && takeFromFlower(d, fi)) take('pollen');
+        if (full && (loose || (fi >= 0 && !lastMin(d) && d.flowers[fi].stack[d.flowers[fi].stack.length - 1] === 'pollen')) && !d.fullT) { fx.pop(cx(n.x), cy(n.y) - 16, '4 MAX (G407): GO SCORE', '#ffe066'); d.fullT = 1; }
+        if (!full) d.fullT = 0;
         if (grow && d.trail[0] === 'blue') {   // G408: don't control opponent NECTAR
           d.bump = performance.now();
           if (!d.warned) { d.warned = true; fx.pop(cx(n.x), cy(n.y) - 30, 'WARNING: THAT\'S BLUE NECTAR', '#4b9bff'); }
@@ -641,8 +667,8 @@
         ctx.fillStyle = 'rgba(10,12,16,.82)'; Arcade.rr(ctx, FX + 50, PANEL_Y, N * T - 100, 120, 12); ctx.fill();
         ctx.fillStyle = '#ffb020'; ctx.font = '700 15px "Space Grotesk", Inter, sans-serif'; ctx.fillText('PROGRAM YOUR AUTONOMOUS', W / 2, PANEL_Y + 20);
         ctx.fillStyle = '#dfe3ea'; ctx.font = '500 12px Inter, sans-serif';
-        ctx.fillText('Arrow keys (or swipes) draw the path. Backspace or Undo removes a step.', W / 2, PANEL_Y + 42);
-        ctx.fillText('Under the red hive = launch. End in the red zone = park +5. Path: ' + (d.plan.length / SPEED).toFixed(1) + ' s of 30', W / 2, PANEL_Y + 60);
+        ctx.fillText('Each arrow key (or swipe) is one move. Backspace or Undo removes one.', W / 2, PANEL_Y + 42);
+        ctx.fillText('Under the red hive = launch. End in the red zone = park +5. Path: ' + d.plan.length + ' of ' + PLAN_MAX + ' moves (0.5 s each)', W / 2, PANEL_Y + 60);
         button(ctx, BTN.undo, 'UNDO', false); button(ctx, BTN.run, 'RUN AUTO', true);
       }
       if (d.phase === 'teleop' && d.stopped && d.clock > TELEOP - 3) { ctx.fillStyle = '#fff'; ctx.font = '700 13px "Space Grotesk", Inter, sans-serif'; ctx.fillText('Your robot now. Press an arrow key to drive.', W / 2, FY + 52); }

@@ -110,5 +110,12 @@
   "title": "Pollen Run is 2v2 now",
   "text": "Pollen Run is a full 2v2 match now. You get an AI partner against two blue robots, and all three of them play like real teams: they shoot their preloads, tip their hive, fill the flowers in the last minute and park at the end of auto and at the buzzer.\n\nYou can program all 30 seconds of auto, you start against the red wall like the real setup, and you can carry as much as you want. Your human player has five red nectar, which you add with the + Nectar button or the N key: one per tip, then all of them once a minute is left.",
   "link": "https://firebytes32734.com/games/pollen-run"
+ },
+ {
+  "id": "2026-12-10-pollen-run-ai-fix",
+  "date": "2026-12-10",
+  "title": "Pollen Run robots play smarter at the end",
+  "text": "The robots in Pollen Run don't drive in circles at the end of the match anymore. They put pollen into flowers they own, grab their nectar and park on time. They also pull pollen out of the flowers at the start instead of only grabbing what's on the floor.\n\nEveryone can hold 4 balls now, like the real rule, and there are 40 pollen on the field just like the manual. Auto is 60 moves, one every half second.",
+  "link": "https://firebytes32734.com/games/pollen-run"
  }
 ]
