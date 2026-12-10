@@ -390,7 +390,8 @@
     ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 10; ctx.strokeStyle = color; ctx.lineWidth = lw;
     ctx.strokeRect(x, y, w, h); ctx.restore();
   }
-  A.flower = function (ctx, x, y, r, t) {
+  A.flower = function (ctx, x, y, r, t, o) {
+    o = o || {};
     t = t || 0;
     ctx.save(); ctx.translate(x, y);
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(3, 5, r * 1.15, 0, Math.PI * 2); ctx.fill();
@@ -403,8 +404,10 @@
     }
     ctx.fillStyle = '#16181d'; ctx.beginPath(); ctx.arc(0, 0, r * 0.58, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#d7dbe2'; ctx.lineWidth = r * 0.12; ctx.beginPath(); ctx.arc(0, 0, r * 0.52, 0, Math.PI * 2); ctx.stroke();
+    if (o.owner) { ctx.strokeStyle = o.owner === 'red' ? '#ff4b4b' : '#4b9bff'; ctx.lineWidth = 3; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(0, 0, r * 1.3, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0; }
     ctx.restore();
-    A.pollen(ctx, x, y, r * 0.34);
+    if (o.top) A.nectar(ctx, x, y, r * 0.42, o.top);
+    else if (!o.empty) A.pollen(ctx, x, y, r * 0.34);
   };
   // Top-down HIVE structure (seen at a slight angle, so it has a front face) inside rect (x, y, w, h).
   // Red HIVE on the left, blue on the right, each with two CELLs on a pivot.
@@ -478,10 +481,18 @@
       cell(hv[2], y + top * 0.74, cw, ch, false, hv[0], glow, !openUp);
       // NECTAR and any POLLEN scored into the open CELL
       var oy = openUp ? y + top * 0.28 : y + top * 0.72, br = Math.min(cw, ch) * 0.16;
-      var nn = opt.nectar && opt.nectar[name] != null ? opt.nectar[name] : 3;
-      [-1, 0, 1].slice(0, nn).forEach(function (k) { A.nectar(ctx, hv[2] + k * br * 2.1, oy, br, name); });
-      var n = Math.round(fl * PIPS);
-      for (var i = 0; i < n; i++) A.pollen(ctx, hv[2] - br * 2.6 + (i % 3) * br * 2.6, oy + (openUp ? -1 : 1) * (br * 1.9 + Math.floor(i / 3) * br * 1.5), br * 0.8);
+      // Everything inside the open CELL: the NECTAR it starts with, then whatever was scored ('pollen', 'red', 'blue')
+      var nn = opt.nectar && opt.nectar[name] != null ? opt.nectar[name] : 3, items = [];
+      for (var q0 = 0; q0 < nn; q0++) items.push(name);
+      if (opt.contents && opt.contents[name]) items = items.concat(opt.contents[name]);
+      else for (var q1 = 0; q1 < Math.round(fl * PIPS); q1++) items.push('pollen');
+      items = items.slice(0, 12);
+      var rows = Math.ceil(items.length / 4), cyc = openUp ? y + top * 0.26 + ch * 0.06 : y + top * 0.74 - ch * 0.06;
+      items.forEach(function (k, i) {
+        var rw = Math.floor(i / 4), inRow = Math.min(4, items.length - rw * 4), col = i % 4;
+        var bx = hv[2] + (col - (inRow - 1) / 2) * br * 2.15, by = cyc + (rw - (rows - 1) / 2) * br * 1.85;
+        if (k === 'pollen') A.pollen(ctx, bx, by, br * 0.85); else A.nectar(ctx, bx, by, br, k);
+      });
       // Mid-flip: the CELL's edge catches the light
       if (moving && lift > 0.15) { ctx.globalAlpha = lift * 0.8; ctx.fillStyle = hv[0]; A.rr(ctx, hv[2] - cw * 0.55, pivotY - 3, cw * 1.1, 6, 3); ctx.fill(); ctx.fillStyle = '#fff'; ctx.globalAlpha = lift * 0.5; A.rr(ctx, hv[2] - cw * 0.4, pivotY - 1, cw * 0.8, 2, 1); ctx.fill(); ctx.globalAlpha = 1; }
       ctx.restore();

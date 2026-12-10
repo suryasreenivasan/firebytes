@@ -1,11 +1,11 @@
-// Pollen Run: drive The Phoenix around the BIOBUZZ field collecting pollen. Every ball you carry trails behind you.
-// Don't hit the wall, your own trail, or the other team's robot. The HIVE stands on four corner legs: you can drive
-// under it, but the legs (striped pads) are solid. Drive under the RED side to launch your trail into the red CELL.
-// It tips at the weight of 7 POLLEN (NECTAR weighs about 1.67x as much) for +20, and everything inside falls out:
-// the POLLEN you launched plus the three red NECTAR it holds. You can only collect your own (red) NECTAR.
+// Pollen Run: a BIOBUZZ match for The Phoenix (red alliance) against a blue robot that is always on the field.
+// Before the match you program an autonomous path. AUTO runs it (points count double), then TELEOP is a
+// 2:00 clock where you drive. Every ball you carry trails behind you. Drive under the RED side of the HIVE to
+// launch your trail into the red CELL. It tips at the weight of 8 POLLEN (NECTAR weighs about 1.67x as much, so
+// 5 NECTAR or 3 + 3 also tip it) for +20, and everything inside, including the 3 NECTAR it starts with, rolls
+// out across the field. Put red NECTAR on a FLOWER: the first NECTAR scores +5, the top NECTAR owns the FLOWER
+// (+10 at the end of the match) and it knocks the FLOWER's POLLEN out. Picking up blue NECTAR is a foul (+5 blue).
 // 4 tips earns the first POLLINATOR ranking point and 7 tips the second (Competition Manual, Table 10-2).
-// After a while a rival robot drives in, collects pollen and shoots it into the blue HIVE. Eight shots tip the HIVE
-// and seven pollen spill out, then the rival leaves. NECTAR shows up next to the HIVE for bonus points.
 (function () {
   var N = 18, T = 34, WALL = 14, SIDE = 64;          // 18x18 grid = 6x6 field tiles, 3 cells per tile
   var FX = SIDE + WALL, FY = WALL;                     // top-left corner of the field
@@ -15,8 +15,18 @@
   var DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   var STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   var TEAMS = ['1107', '4466', '9779', '16236', '23014', '11115', '7477', '18438'];
-  var ENTRY = { x: 17, y: 13 };                        // the rival comes in next to the blue LOADING ZONE
-  var RIVAL_FIRST = 8, RIVAL_AGAIN = 10, TIP_AT = 7, TIP_POINTS = 20, RP_TIPS = [4, 7], NECTAR_W = 5 / 3;
+  var TIP_AT = 8, TIP_POINTS = 20, RP_TIPS = [4, 7], NECTAR_W = 5 / 3, CAP = 10;
+  var AUTO_MAX = 30, TELEOP = 120, PLAN_MAX = 40, SPEED = 7.5, FOUL = 5, FIRST_NECTAR = 5, OWN_FLOWER = 10;
+  var START = { x: 4, y: 14 };
+  var u = T * 3;
+  // FLOWERs on the field walls, and the two cells in front of each one where a robot can reach it
+  var FLOWERS = [
+    { px: FX + 2 * u, py: FY - WALL * 0.2, cells: [{ x: 5, y: 0 }, { x: 6, y: 0 }] },
+    { px: FX + N * T + WALL * 0.2, py: FY + 2 * u, cells: [{ x: 17, y: 5 }, { x: 17, y: 6 }] },
+    { px: FX + 4 * u, py: FY + N * T + WALL * 0.2, cells: [{ x: 11, y: 17 }, { x: 12, y: 17 }] },
+    { px: FX - WALL * 0.2, py: FY + 4 * u, cells: [{ x: 0, y: 11 }, { x: 0, y: 12 }] }
+  ];
+  var BTN = { undo: { x: W / 2 - 130, y: FY + 118, w: 110, h: 32 }, run: { x: W / 2 + 20, y: FY + 118, w: 110, h: 32 } };
   var fx = Arcade.fx(), bg = null;
 
   // The HIVE's legs: solid cells at its four corners. Everything else under the HIVE is open.
@@ -29,6 +39,8 @@
   function cy(c) { return FY + c * T + T / 2; }
   function key(x, y) { return x + ',' + y; }
   function same(a, b) { return a && b && a.x === b.x && a.y === b.y; }
+  function flowerAt(x, y) { for (var i = 0; i < FLOWERS.length; i++) if (FLOWERS[i].cells.some(function (c) { return c.x === x && c.y === y; })) return i; return -1; }
+  function weight(k) { return k === 'pollen' ? 1 : NECTAR_W; }
   function taken(d) {
     var t = {}; d.body.forEach(function (c) { t[key(c.x, c.y)] = 1; });
     if (d.pollen) t[key(d.pollen.x, d.pollen.y)] = 1;
@@ -37,40 +49,102 @@
     if (d.rival) { t[key(d.rival.cell.x, d.rival.cell.y)] = 1; t[key(d.rival.prev.x, d.rival.prev.y)] = 1; }
     return t;
   }
+  function open(t, x, y) { return inField(x, y) && !inHive(x, y) && !t[key(x, y)] && flowerAt(x, y) < 0; }
   function free(d) {
     var t = taken(d), h = d.body[0], c, tries = 0;
     do { c = { x: Math.floor(Math.random() * N), y: Math.floor(Math.random() * N) }; tries++; }
-    while ((t[key(c.x, c.y)] || inHive(c.x, c.y) || (tries < 200 && Math.abs(c.x - h.x) + Math.abs(c.y - h.y) < 3)) && tries < 2000);
+    while ((!open(t, c.x, c.y) || (tries < 200 && Math.abs(c.x - h.x) + Math.abs(c.y - h.y) < 3)) && tries < 2000);
     return c;
   }
-  // Free cells around the HIVE, closest ring first (used for NECTAR and spilled POLLEN).
   function aroundHive(d, ring) {
     var t = taken(d), spots = [];
     for (var x = HIVE.x0 - ring; x <= HIVE.x1 + ring; x++) for (var y = HIVE.y0 - ring; y <= HIVE.y1 + ring; y++)
-      if (inField(x, y) && !inHive(x, y) && !t[key(x, y)]) spots.push({ x: x, y: y });
+      if (open(t, x, y)) spots.push({ x: x, y: y });
     return spots;
+  }
+  // Balls rolling out across the field from (sx, sy). list: [{ kind, color }]. near: optional { x, y, r } limit.
+  function scatter(d, list, sx, sy, near) {
+    var t = taken(d);
+    list.forEach(function (b, i) {
+      var c = null;
+      for (var tries = 0; tries < 400 && !c; tries++) {
+        var x = Math.floor(Math.random() * N), y = Math.floor(Math.random() * N);
+        if (near && Math.abs(x - near.x) + Math.abs(y - near.y) > near.r) continue;
+        if (open(t, x, y)) c = { x: x, y: y };
+      }
+      if (!c) return;
+      t[key(c.x, c.y)] = 1;
+      var dist = Math.hypot(cx(c.x) - sx, cy(c.y) - sy), dur = 0.5 + dist / 330;
+      d.extra.push({ x: c.x, y: c.y, kind: b.kind, color: b.color, sx: sx, sy: sy, dist: dist, flyMax: dur, fly: dur + i * 0.07 });
+    });
   }
   function turn(g, d2) {
     var d = g.data, cur = d.queue.length ? d.queue[d.queue.length - 1] : d.dir;
-    if (DIRS[d2][0] === -DIRS[cur][0] && DIRS[d2][1] === -DIRS[cur][1]) return;
+    if (!d.stopped && DIRS[d2][0] === -DIRS[cur][0] && DIRS[d2][1] === -DIRS[cur][1]) return;
+    if (d.stopped && !d.queue.length) { d.queue.push(d2); return; }
     if (d2 !== cur && d.queue.length < 3) d.queue.push(d2);
   }
   function angleOf(v) { return Math.atan2(v[1], v[0]) + Math.PI / 2; }
   function lerpAngle(a, b, t) { var d = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI; return a + d * t; }
   function ease(t) { return t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t); }
+  function clock(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  function addPts(g, d, team, n) {
+    if (d.phase === 'auto') n *= 2;
+    if (team === 'red') g.setScore(g.score + n); else d.blue += n;
+    return n;
+  }
 
-  // ---------- Rival robot ----------
-  // Cells the rival won't drive into: the HIVE, your robot and trail, and the space right around and ahead of you.
+  // ---------- Program the autonomous path ----------
+  function addPlan(d, k) {
+    var last = d.planCells[d.planCells.length - 1], v = DIRS[k];
+    var prevDir = d.plan[d.plan.length - 1];
+    if (prevDir && DIRS[prevDir][0] === -v[0] && DIRS[prevDir][1] === -v[1]) { d.plan.pop(); d.planCells.pop(); return; } // backing up undoes
+    var n = { x: last.x + v[0], y: last.y + v[1] };
+    if (!inField(n.x, n.y) || inLeg(n.x, n.y) || d.plan.length >= PLAN_MAX) { d.bump = performance.now(); return; }
+    d.plan.push(k); d.planCells.push(n);
+  }
+  function runAuto(g, d) {
+    d.phase = 'auto'; d.clock = 0; d.idleT = 0; d.stopped = !d.plan.length; d.step = 0;
+    fx.pop(W / 2, FY + 60, 'AUTO!', '#ffe066');
+  }
+  function startTeleop(g, d) {
+    d.phase = 'teleop'; d.clock = TELEOP; d.stopped = true; d.queue = []; d.plan = [];
+    fx.pop(W / 2, FY + 60, 'TELEOP  2:00', '#ffe066');
+  }
+  function finish(g, d) {
+    var own = { red: 0, blue: 0 };
+    d.flowers.forEach(function (f, i) { if (f.owner) { own[f.owner]++; addPts(g, d, f.owner, OWN_FLOWER); fx.pop(FLOWERS[i].px, FLOWERS[i].py + 20, '+' + OWN_FLOWER, f.owner === 'red' ? '#ff4b4b' : '#4b9bff'); } });
+    var res = g.score > d.blue ? 'win' : g.score < d.blue ? 'loss' : 'tie', rp = (res === 'win' ? 3 : res === 'tie' ? 1 : 0) + d.rp;
+    var title = res === 'win' ? 'Red wins!' : res === 'loss' ? 'Blue wins' : 'It\'s a tie';
+    g.end(title, 'Red ' + g.score + ', blue ' + d.blue + '. You tipped the red hive ' + d.red.tips + (d.red.tips === 1 ? ' time' : ' times') + ', owned ' + own.red + (own.red === 1 ? ' flower' : ' flowers') + ' at the buzzer and earned ' + rp + ' ranking ' + (rp === 1 ? 'point.' : 'points.'));
+  }
+
+  // ---------- FLOWERs ----------
+  function placeNectar(g, d, i, team) {
+    var f = d.flowers[i], F = FLOWERS[i], col = team === 'red' ? '#ff4b4b' : '#4b9bff';
+    var first = !f.stack.length, stole = f.owner && f.owner !== team;
+    f.stack.push(team); f.owner = team; f.cool = 1.2;
+    fx.burst(F.px, F.py, col, 18, 160);
+    if (first) fx.pop(F.px, F.py + 24, 'FIRST NECTAR +' + addPts(g, d, team, FIRST_NECTAR), col);
+    else fx.pop(F.px, F.py + 24, stole ? 'FLOWER STOLEN!' : 'FLOWER HELD', col);
+    if (f.pollen) {   // the NECTAR knocks the FLOWER's POLLEN out onto the field
+      f.pollen = false; f.regrow = 18;
+      var c = F.cells[0];
+      scatter(d, [{ kind: 'pollen' }], F.px, F.py, { x: c.x, y: c.y, r: 4 });
+      fx.pop(F.px, F.py + 40, 'POLLEN OUT!', '#ffe066');
+    }
+  }
+
+  // ---------- Blue robot ----------
   function rivalBlocked(d) {
     var b = {};
     d.body.forEach(function (c) { b[key(c.x, c.y)] = 1; });
     d.prev.forEach(function (c) { b[key(c.x, c.y)] = 1; });
     var h = d.body[0], v = DIRS[d.dir];
     STEPS.forEach(function (s) { b[key(h.x + s[0], h.y + s[1])] = 1; });
-    b[key(h.x + v[0] * 2, h.y + v[1] * 2)] = 1; b[key(h.x + v[0] * 3, h.y + v[1] * 3)] = 1;
+    if (!d.stopped) { b[key(h.x + v[0] * 2, h.y + v[1] * 2)] = 1; b[key(h.x + v[0] * 3, h.y + v[1] * 3)] = 1; }
     return b;
   }
-  // Breadth-first search to the nearest cell that passes goal(). Returns the first step, or null.
   function route(from, goal, blocked) {
     var seen = {}, q = [{ x: from.x, y: from.y, first: null }]; seen[key(from.x, from.y)] = 1;
     for (var i = 0; i < q.length; i++) {
@@ -86,34 +160,44 @@
   }
   function pollenAt(d, x, y) {
     if (d.pollen && d.pollen.x === x && d.pollen.y === y) return 'main';
-    for (var i = 0; i < d.extra.length; i++) if (!d.extra[i].fly && d.extra[i].kind !== 'nectar' && d.extra[i].x === x && d.extra[i].y === y) return i;
+    for (var i = 0; i < d.extra.length; i++) if (d.extra[i].fly <= 0 && d.extra[i].kind !== 'nectar' && d.extra[i].x === x && d.extra[i].y === y) return i;
     return null;
   }
-  function shootSpot(x, y) { return x === HIVE.x1 + 1 && y >= HIVE.y0 && y <= HIVE.y1; }
+  function shootSpot(x, y) { return x === HIVE.x1 + 1 && y >= HIVE.y0 + 1 && y <= HIVE.y1 - 1; }
   function rivalStep(g, d, r) {
     var blocked = rivalBlocked(d), next = null;
-    if (r.state === 'collect') next = route(r.cell, function (x, y) { return pollenAt(d, x, y) !== null; }, blocked);
+    if (r.state === 'flower') {
+      var F = FLOWERS[r.target];
+      if (flowerAt(r.cell.x, r.cell.y) === r.target) { placeNectar(g, d, r.target, 'blue'); r.state = r.carry ? 'toShoot' : 'collect'; r.flowerT = 28 + Math.random() * 12; return null; }
+      next = route(r.cell, function (x, y) { return flowerAt(x, y) === r.target; }, blocked);
+      if (!next) r.wait = (r.wait || 0) + 1;
+      if (r.wait > 12) { r.wait = 0; r.state = 'collect'; r.flowerT = 8; }
+      return next;
+    }
+    if (r.state === 'collect') {
+      next = route(r.cell, function (x, y) { return pollenAt(d, x, y) !== null; }, blocked);
+      if (!next && r.carry > 0) r.state = 'toShoot';
+    }
     if (r.state === 'toShoot') {
       if (shootSpot(r.cell.x, r.cell.y)) { r.state = 'shoot'; r.shootT = 0.35; r.faceV = [-1, 0]; return null; }
       next = route(r.cell, shootSpot, blocked);
     }
-    if (r.state === 'leave') {
-      if (same(r.cell, ENTRY)) { r.state = 'exit'; r.exitT = 0; return null; }
-      next = route(r.cell, function (x, y) { return x === ENTRY.x && y === ENTRY.y; }, blocked);
-    }
-    if (r.state === 'collect' && !next && r.carry > 0) { r.state = 'toShoot'; }
     return next;
   }
   function updateRival(g, d, dt) {
-    var r = d.rival; if (!r) return;
-    if (r.state === 'exit') { r.exitT += dt; if (r.exitT > 0.7) { d.rival = null; d.nextRival = d.eaten + RIVAL_AGAIN; } return; }
+    var r = d.rival;
+    r.flowerT -= dt;
+    if (r.state === 'collect' && r.flowerT <= 0) {
+      var choices = [0, 1, 2, 3].filter(function (i) { return d.flowers[i].owner !== 'blue'; });
+      if (choices.length) { r.target = Arcade.pick(choices); r.state = 'flower'; r.wait = 0; } else r.flowerT = 10;
+    }
     if (r.state === 'shoot') {
       r.shootT -= dt;
       if (r.shootT <= 0 && r.carry > 0) {
-        r.carry--; r.shootT = 0.42;
-        d.shots.push({ team: 'blue', x0: cx(r.cell.x) - T * 0.4, y0: cy(r.cell.y), x1: HR.x + HR.w * 0.74, y1: HR.y + HR.h * 0.6, p: 0 });
+        r.carry--; r.shootT = 0.6;
+        d.shots.push({ team: 'blue', kind: 'pollen', w: 1, x0: cx(r.cell.x) - T * 0.4, y0: cy(r.cell.y), x1: HR.x + HR.w * 0.74, y1: HR.y + HR.h * 0.3, p: 0 });
       }
-      if (r.carry === 0 && r.shootT <= 0) r.state = d.hive.tipping || d.hive.tipped ? 'leave' : 'collect';
+      if (r.carry === 0 && r.shootT <= 0) r.state = 'collect';
       return;
     }
     r.step += dt * r.speed;
@@ -121,42 +205,39 @@
     r.step = 0;
     r.prev = { x: r.cell.x, y: r.cell.y };
     var p = pollenAt(d, r.cell.x, r.cell.y);
-    if (r.state === 'collect' && p !== null) {
-      r.carry++;
+    if ((r.state === 'collect' || r.state === 'toShoot') && p !== null && r.carry < 4) {
+      r.carry++; addPts(g, d, 'blue', 1);
       if (p === 'main') d.pollen = free(d); else d.extra.splice(p, 1);
       if (r.carry >= 3) r.state = 'toShoot';
     }
     var n = rivalStep(g, d, r);
     if (n) { r.faceV = [n.x - r.cell.x, n.y - r.cell.y]; r.cell = n; r.moving = true; }
-    else { r.moving = false; r.step = 0.6; } // wait a moment and try again
+    else { r.moving = false; r.step = 0.3; }
   }
+
+  // ---------- HIVE ----------
   var SIDE_X = { red: 0.26, blue: 0.74 };
-  function backOut(t) { if (t <= 0) return 0; if (t >= 1) return 1; var c = 1.5, u = t - 1; return 1 + (c + 1) * u * u * u + c * u * u; }
+  function backOut(t) { if (t <= 0) return 0; if (t >= 1) return 1; var c = 1.5, u2 = t - 1; return 1 + (c + 1) * u2 * u2 * u2 + c * u2 * u2; }
   function startTip(g, d, h, name) {
     h.tipping = true; h.spilled = false; h.slammed = false; h.tipT = -0.3; h.from = h.tip; d.hive.wobble = 1.6;
+    var col = name === 'red' ? '#ff4b4b' : '#4b9bff';
+    fx.pop(HR.x + HR.w * SIDE_X[name], HR.y - 10, name.toUpperCase() + ' HIVE TIPPED! +' + addPts(g, d, name, TIP_POINTS), col);
     if (name === 'red') {
-      h.tips++; g.setScore(g.score + TIP_POINTS);
-      fx.pop(HR.x + HR.w * 0.26, HR.y - 10, 'RED HIVE TIPPED! +' + TIP_POINTS, '#ff4b4b');
+      h.tips++;
       var tier = RP_TIPS.indexOf(h.tips);
       if (tier >= 0) { d.rp++; d.rpFlash = 1.6; fx.pop(HR.x + HR.w / 2, HR.y + HR.h + 24, 'POLLINATOR ' + (tier + 1) + ' RP!', '#ffe066'); }
-    } else fx.pop(HR.x + HR.w * 0.74, HR.y - 10, 'BLUE HIVE TIPPED!', '#4b9bff');
+    }
   }
-  // Everything inside falls out: the POLLEN that was scored plus the NECTAR the HIVE was holding
+  // Everything inside falls out and rolls across the field, including the NECTAR the CELL started with
   function spill(d, h, name) {
-    var nP = h.pollenIn, nN = h.nectarIn + h.nectar, total = nP + nN;
-    var sx = HR.x + HR.w * SIDE_X[name], sy = HR.y + HR.h * 0.5, near = function (s) { return name === 'red' ? s.x <= HIVE.x0 + 3 : s.x >= HIVE.x1 - 3; };
-    var spots = [], used = {};
-    for (var ring = 1; ring <= 5 && spots.length < total; ring++) aroundHive(d, ring).filter(near).sort(function () { return Math.random() - 0.5; }).forEach(function (c) { var k = key(c.x, c.y); if (!used[k]) { used[k] = 1; spots.push(c); } });
-    for (ring = 1; ring <= 5 && spots.length < total; ring++) aroundHive(d, ring).forEach(function (c) { var k = key(c.x, c.y); if (!used[k]) { used[k] = 1; spots.push(c); } });
-    spots.slice(0, total).forEach(function (c, i) {
-      var it = { x: c.x, y: c.y, sx: sx, sy: sy, fly: 0.45 + i * 0.05, flyMax: 0.45 + i * 0.05 };
-      if (i < nN) { it.kind = 'nectar'; it.color = name; if (name === 'blue') it.ttl = 9; }
-      d.extra.push(it);
-    });
+    var list = [];
+    for (var i = 0; i < h.nectar; i++) list.push({ kind: 'nectar', color: name });
+    h.contents.forEach(function (k) { list.push(k === 'pollen' ? { kind: 'pollen' } : { kind: 'nectar', color: k }); });
+    var sx = HR.x + HR.w * SIDE_X[name], sy = HR.y + HR.h * 0.5;
+    scatter(d, list.sort(function () { return Math.random() - 0.5; }), sx, sy);
     fx.burst(sx, sy, name === 'red' ? '#ff4b4b' : '#4b9bff', 34, 280);
-    var label = (nP ? '+' + nP + ' POLLEN' : '') + (nN ? '  +' + nN + ' ' + name.toUpperCase() + ' NECTAR' : '');
-    if (label) fx.pop(sx, HR.y + HR.h + 20, label.trim(), '#ffe066');
-    h.nectar = 0; h.pollenIn = 0; h.nectarIn = 0;
+    fx.pop(sx, HR.y + HR.h + 20, list.length + ' BALLS LOOSE!', '#ffe066');
+    h.nectar = 0; h.contents = [];
   }
   function tipStep(g, d, h, name, dt) {
     if (!h.tipping) return;
@@ -167,17 +248,13 @@
       LEGS.forEach(function (l) { fx.burst(cx(l[0]), cy(l[1]) + T * 0.4, '#c9b48a', 12, 120); });
     }
     if (h.tipT >= 0.45 && !h.spilled) { h.spilled = true; spill(d, h, name); }
-    if (h.tipT >= 1) {
-      h.tipping = false; h.tip = h.from ? 0 : 1; h.n = 0;
-      if (name === 'red') h.nectar = 3;
-      else { h.tipped = true; if (d.rival && d.rival.state !== 'shoot' && d.rival.state !== 'exit') d.rival.state = 'leave'; }
-    }
+    if (h.tipT >= 1) { h.tipping = false; h.tip = h.from ? 0 : 1; h.n = 0; }
   }
   function updateHive(g, d, dt) {
     for (var i = d.shots.length - 1; i >= 0; i--) {
       var s = d.shots[i]; s.p += dt / 0.6;
       var col = s.team === 'red' ? '#ff4b4b' : '#4b9bff';
-      if (s.p >= 0 && !s.fired) {   // leaves the shooter: muzzle flash
+      if (s.p >= 0 && !s.fired) {
         s.fired = true; fx.burst(s.x0, s.y0, col, 9, 150); fx.burst(s.x0, s.y0, '#fff3c4', 4, 90);
         d.rings.push({ x: s.x0, y: s.y0, t: 0, c: col, r0: 6, r1: 24 });
         if (s.team === 'red') d.recoil = 1;
@@ -185,11 +262,12 @@
       if (s.p < 1) continue;
       d.rings.push({ x: s.x1, y: s.y1, t: 0, c: col, r0: 8, r1: 42 });
       d.shots.splice(i, 1);
-      var name = s.team === 'red' ? 'red' : 'blue', h = name === 'red' ? d.red : d.hive, w = s.w || 1;
+      var name = s.team, h = name === 'red' ? d.red : d.hive, w = s.w || 1;
       if (name === 'red') h.pending = Math.max(0, h.pending - w);
-      if (h.tipping) continue;
-      h.n += w; if (s.kind === 'nectar') h.nectarIn++; else h.pollenIn++;
-      fx.burst(s.x1, s.y1, name === 'red' ? '#ff4b4b' : '#4b9bff', 10, 110);
+      if (h.tipping) { scatter(d, [s.kind === 'pollen' ? { kind: 'pollen' } : { kind: 'nectar', color: s.kind }], s.x1, s.y1); continue; }
+      h.n += w; h.contents.push(s.kind);
+      fx.pop(s.x1, s.y1 - 14, '+' + addPts(g, d, name, 2), col);
+      fx.burst(s.x1, s.y1, col, 10, 110);
       d.hive.wobble = Math.max(d.hive.wobble || 0, 0.25 + 0.1 * h.n);
       if (h.n >= TIP_AT - 0.01) startTip(g, d, h, name);
     }
@@ -200,8 +278,8 @@
     d.rings.forEach(function (r) { r.t += dt; }); d.rings = d.rings.filter(function (r) { return r.t < 0.45; });
     d.hive.wobble = Math.max(0, (d.hive.wobble || 0) - dt);
     [['red', d.red], ['blue', d.hive]].forEach(function (e) { if (e[1].tipping && e[1].tipT > 0 && Math.random() < dt * 30) fx.burst(HR.x + HR.w * (SIDE_X[e[0]] + (Math.random() - 0.5) * 0.3), HR.y + HR.h * Math.random(), e[0] === 'red' ? '#ff4b4b' : '#4b9bff', 2, 90); });
-    d.extra.forEach(function (p) { if (p.fly) p.fly = Math.max(0, p.fly - dt); if (p.ttl != null) p.ttl -= dt; });
-    d.extra = d.extra.filter(function (p) { return p.ttl == null || p.ttl > 0; });
+    d.extra.forEach(function (p) { if (p.fly > 0) p.fly = Math.max(0, p.fly - dt); });
+    d.flowers.forEach(function (f) { f.cool = Math.max(0, f.cool - dt); if (!f.pollen) { f.regrow -= dt; if (f.regrow <= 0) f.pollen = true; } });
   }
 
   function background(g) {
@@ -215,79 +293,100 @@
     }
     return c;
   }
+  function inBtn(b, x, y) { return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }
+  function button(ctx, b, label, hot) {
+    ctx.fillStyle = hot ? '#ff8a1f' : 'rgba(255,255,255,.12)'; Arcade.rr(ctx, b.x, b.y, b.w, b.h, 8); ctx.fill();
+    ctx.fillStyle = hot ? '#1a0d00' : '#fff'; ctx.font = '700 13px "Space Grotesk", Inter, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, b.x + b.w / 2, b.y + b.h / 2 + 1);
+  }
 
   Arcade.game({
     key: 'pollen-run', width: W, height: H,
-    title: 'Pollen Run', intro: 'Drive The Phoenix around the BIOBUZZ field and collect pollen. Every ball you pick up trails behind the robot. Drive under the red side of the hive to launch your trail into it. Seven pollen tip it for +20 (nectar is heavier, so it counts for more), and everything inside spills back out, plus three red nectar. Only red nectar is yours to take. Four tips earns a Pollinator ranking point and seven earns a second. Watch the striped corner legs, and stay out of the blue team\'s way when they come in to shoot. Hit the wall, a leg, their robot or your own trail and the match is over.',
+    title: 'Pollen Run', intro: 'A two-minute BIOBUZZ match. First, program your autonomous path with the arrow keys, then watch The Phoenix run it for double points. In teleop you drive. Drive under the red side of the hive to launch what you carry. Eight pollen tip it (nectar is heavier) for +20, and everything inside rolls out across the field. Put red nectar on the flowers to own them and knock their pollen loose. Blue nectar belongs to the other alliance, so grabbing it is a foul. Beat the blue robot before the buzzer.',
     start: function (g) {
-      var body = [{ x: 4, y: 14 }];   // just the robot: the trail only grows from what you collect
+      var body = [{ x: START.x, y: START.y }];
       g.data = {
-        body: body, prev: body.map(function (c) { return { x: c.x, y: c.y }; }), dir: 'right', prevDir: 'right', queue: [], step: 0, speed: 7,
-        nectar: null, nectarT: 0, eaten: 0, flash: 0, roll: 0, ghost: null, crash: 0,
-        extra: [], rival: null, nextRival: RIVAL_FIRST, shots: [], hive: { n: 0, tip: 0, tipping: false, tipped: false, nectar: 3, pollenIn: 0, nectarIn: 0 },
-        red: { n: 0, pending: 0, tip: 0, tipping: false, tipT: 0, from: 0, tips: 0, nectar: 3, pollenIn: 0, nectarIn: 0 }, rp: 0, rpFlash: 0, trail: [], rings: [], recoil: 0
+        phase: 'program', plan: [], planCells: [{ x: START.x, y: START.y }], clock: 0, idleT: 0,
+        body: body, prev: body.map(function (c) { return { x: c.x, y: c.y }; }), dir: 'right', prevDir: 'right', queue: [], step: 0, speed: SPEED, stopped: true,
+        nectar: null, nectarT: 0, eaten: 0, flash: 0, roll: 0, ghost: null, crash: 0, bump: 0, blue: 0,
+        extra: [], shots: [], rings: [], recoil: 0, trail: [], rp: 0, rpFlash: 0,
+        hive: { n: 0, tip: 0, tipping: false, nectar: 3, contents: [] },
+        red: { n: 0, pending: 0, tip: 0, tipping: false, tipT: 0, from: 0, tips: 0, nectar: 3, contents: [] },
+        flowers: FLOWERS.map(function () { return { owner: null, stack: [], pollen: true, cool: 0, regrow: 0 }; })
       };
-      g.data.pollen = free(g.data);
+      var d = g.data;
+      d.rival = { cell: { x: 16, y: 2 }, prev: { x: 16, y: 2 }, step: 0, speed: 3.4, faceV: [0, 1], state: 'collect', carry: 0, num: Arcade.pick(TEAMS), moving: false, flowerT: 20 };
+      d.pollen = free(d);
+      for (var i = 0; i < 8; i++) { var c = free(d); d.extra.push({ x: c.x, y: c.y, kind: 'pollen', fly: 0 }); }
       fx.clear();
     },
     update: function (g, dt) {
-      var d = g.data; d.step += dt * d.speed; d.roll += dt * d.speed * 1.6; d.flash = Math.max(0, d.flash - dt);
-      if (d.nectar) { d.nectarT -= dt; if (d.nectarT <= 0) { fx.burst(cx(d.nectar.x), cy(d.nectar.y), d.nectar.color === 'blue' ? '#4b9bff' : '#ff4b4b', 8, 60); d.nectar = null; } }
-      // Rival shows up after enough pollen, if the entry is clear
-      if (!d.rival && d.eaten >= d.nextRival) {
-        var h0 = d.body[0], clear = Math.abs(h0.x - ENTRY.x) + Math.abs(h0.y - ENTRY.y) > 4 && !d.body.some(function (c) { return same(c, ENTRY); });
-        if (clear) {
-          d.rival = { cell: { x: ENTRY.x, y: ENTRY.y }, prev: { x: N + 1, y: ENTRY.y }, step: 0, speed: 4.2 + Math.min(2.5, d.eaten * 0.04), faceV: [-1, 0], state: 'collect', carry: 0, num: Arcade.pick(TEAMS), moving: true };
-          d.hive.tipped = false; d.hive.nectar = 3; d.hive.n = 0; d.hive.pollenIn = 0; d.hive.nectarIn = 0;
-          fx.pop(cx(ENTRY.x) - 40, cy(ENTRY.y) - 30, 'TEAM ' + d.rival.num + ' ENTERED!', '#4b9bff');
-        }
+      var d = g.data;
+      if (d.phase === 'program') return;
+      d.flash = Math.max(0, d.flash - dt);
+      if (d.phase === 'auto') {
+        d.clock += dt;
+        if (!d.plan.length && d.stopped && !d.red.pending) d.idleT += dt;
+        if (d.idleT > 1 || d.clock >= AUTO_MAX) startTeleop(g, d);
+      } else {
+        d.clock -= dt;
+        if (d.clock <= 0) { d.clock = 0; return finish(g, d); }
       }
+      if (!d.stopped) { d.step += dt * d.speed; d.roll += dt * d.speed * 1.6; }
+      else if (d.queue.length || (d.phase === 'auto' && d.plan.length)) d.step = 1;
+      if (d.nectar) { d.nectarT -= dt; if (d.nectarT <= 0) { fx.burst(cx(d.nectar.x), cy(d.nectar.y), d.nectar.color === 'blue' ? '#4b9bff' : '#ff4b4b', 8, 60); d.nectar = null; } }
       updateRival(g, d, dt);
       updateHive(g, d, dt);
       while (d.step >= 1) {
         d.step -= 1;
         d.prevDir = d.dir;
-        if (d.queue.length) d.dir = d.queue.shift();
+        if (d.phase === 'auto') { if (d.plan.length) { d.dir = d.plan.shift(); d.stopped = false; } else d.stopped = true; }
+        else if (d.queue.length) { d.dir = d.queue.shift(); d.stopped = false; }
         var h = d.body[0], v = DIRS[d.dir], n = { x: h.x + v[0], y: h.y + v[1] };
-        var end = function (title) { d.crash = performance.now(); d.step = 0; fx.burst(cx(h.x), cy(h.y), '#ffb020', 26, 220); g.end(title, 'You scored ' + g.score + ' points, tipped the red hive ' + d.red.tips + (d.red.tips === 1 ? ' time' : ' times') + ' and earned ' + d.rp + ' Pollinator ranking ' + (d.rp === 1 ? 'point.' : 'points.')); };
-        if (!inField(n.x, n.y)) return end('Hit the wall!');
-        if (inLeg(n.x, n.y)) return end('Hit a hive leg!');
-        if (d.rival && d.rival.state !== 'exit' && (same(n, d.rival.cell) || (d.rival.moving && same(n, d.rival.prev)))) return end('Crashed into team ' + d.rival.num + '!');
-        for (var i = 0; i < d.body.length - 1; i++) if (same(d.body[i], n)) return end('Tangled up!');
+        var hold = function () { d.prev = d.body.map(function (c) { return { x: c.x, y: c.y }; }); d.step = 0; };
+        if (d.stopped) { hold(); break; }
+        var r = d.rival;
+        if (!inField(n.x, n.y) || inLeg(n.x, n.y) || same(n, r.cell) || (r.moving && same(n, r.prev))) {
+          d.bump = performance.now(); fx.burst(cx(h.x) + v[0] * T * 0.5, cy(h.y) + v[1] * T * 0.5, '#ffb020', 8, 120);
+          if (d.phase === 'teleop') d.stopped = true;
+          hold(); continue;
+        }
         var old = d.body.map(function (c) { return { x: c.x, y: c.y }; });
         d.body.unshift(n);
-        var grow = false;
+        var grow = false, full = d.trail.length >= CAP;
         d.ghost = null;
-        if (same(n, d.pollen)) {
-          grow = true; d.eaten++; d.trail.unshift('pollen'); g.setScore(g.score + 1);
-          d.ghost = { x: n.x, y: n.y, kind: 'pollen' };
-          d.pollen = free(d); d.speed = Math.min(14, d.speed + 0.22);
-          if (!d.nectar && d.eaten % 5 === 0) { var sp = aroundHive(d, 1); d.nectar = sp.length ? Arcade.pick(sp) : free(d); d.nectar.color = Math.random() < 0.7 ? 'red' : 'blue'; d.nectarT = 7; }
+        var take = function (kind, pts) {
+          grow = true; d.trail.unshift(kind);
+          d.ghost = { x: n.x, y: n.y, kind: kind === 'pollen' ? 'pollen' : kind, pts: pts ? addPts(g, d, 'red', pts) : 0 };
+        };
+        if (!full && same(n, d.pollen)) {
+          take('pollen', 1); d.eaten++; d.pollen = free(d);
+          if (!d.nectar && d.eaten % 5 === 0) { var sp = aroundHive(d, 1); d.nectar = sp.length ? Arcade.pick(sp) : free(d); d.nectar.color = Math.random() < 0.75 ? 'red' : 'blue'; d.nectarT = 8; }
         }
-        for (var e = d.extra.length - 1; e >= 0; e--) if (!d.extra[e].fly && same(d.extra[e], n)) {
-          if (d.extra[e].kind === 'nectar' && d.extra[e].color !== 'red') {
-            if (!d.extra[e].warned) { d.extra[e].warned = true; fx.pop(cx(n.x), cy(n.y) - 16, 'BLUE NECTAR: NOT YOURS', '#4b9bff'); }
-            continue;
-          }
-          var it = d.extra.splice(e, 1)[0]; grow = true; d.trail.unshift(it.kind === 'nectar' ? 'nectar' : 'pollen');
-          if (it.kind === 'nectar') { g.setScore(g.score + 5); d.ghost = { x: n.x, y: n.y, kind: 'red' }; d.flash = 0.35; }
-          else { d.eaten++; g.setScore(g.score + 1); d.ghost = { x: n.x, y: n.y, kind: 'pollen' }; }
+        for (var e = d.extra.length - 1; e >= 0 && !grow && !full; e--) if (d.extra[e].fly <= 0 && same(d.extra[e], n)) {
+          var it = d.extra.splice(e, 1)[0];
+          if (it.kind === 'nectar') take(it.color, 0); else { take('pollen', 1); d.eaten++; }
         }
-        if (d.nectar && same(n, d.nectar) && d.nectar.color !== 'red') {
-          if (!d.nectar.warned) { d.nectar.warned = true; fx.pop(cx(n.x), cy(n.y) - 16, 'BLUE NECTAR: NOT YOURS', '#4b9bff'); }
-        } else if (d.nectar && same(n, d.nectar)) {
-          grow = true; d.trail.unshift('nectar'); g.setScore(g.score + 5); d.ghost = { x: n.x, y: n.y, kind: d.nectar.color }; d.nectar = null; d.flash = 0.35;
-        }
+        if (!grow && !full && d.nectar && same(n, d.nectar)) { take(d.nectar.color, 0); d.nectar = null; d.flash = 0.25; }
+        if (grow && d.trail[0] === 'blue') { d.blue += FOUL; fx.pop(cx(n.x), cy(n.y) - 30, 'FOUL! BLUE NECTAR +' + FOUL + ' BLUE', '#4b9bff'); d.bump = performance.now(); }
+        if (full && (same(n, d.pollen) || d.extra.some(function (p) { return p.fly <= 0 && same(p, n); })) && !d.fullT) { fx.pop(cx(n.x), cy(n.y) - 16, 'FULL! GO SCORE', '#ffe066'); d.fullT = 1; }
+        if (!full) d.fullT = 0;
         if (!grow) d.body.pop();
         d.prev = d.body.map(function (c, i) { return old[Math.min(i, old.length - 1)]; });
         d.prev[0] = old[0];
-        // Under the red side of the HIVE: launch the trail you collected into the red CELL
+        // FLOWER: place the red NECTAR closest to the robot
+        var fi = flowerAt(n.x, n.y);
+        if (fi >= 0 && !d.flowers[fi].cool) {
+          var j = d.trail.indexOf('red');
+          if (j >= 0) { d.trail.splice(j, 1); d.body.pop(); d.prev.pop(); placeNectar(g, d, fi, 'red'); }
+        }
+        // Under the red side of the HIVE: launch what you carry into the red CELL, just enough to tip it
         if (underRed(n.x, n.y) && d.trail.length && !d.red.tipping) {
           var q = 0;
           while (d.trail.length && d.red.n + d.red.pending < TIP_AT - 0.01) {
-            var kind = d.trail.pop(), w = kind === 'nectar' ? NECTAR_W : 1, tc = d.body.pop(); d.prev.pop();
+            var kind = d.trail.pop(), w = weight(kind), tc = d.body.pop(); d.prev.pop();
             d.red.pending += w;
-            var dl = 0.3 + q * 0.22;   // each ball rolls up the trail into the robot, then fires
+            var dl = 0.3 + q * 0.22;
             d.shots.push({ team: 'red', kind: kind, w: w, tx: cx(tc.x), ty: cy(tc.y), x0: cx(n.x), y0: cy(n.y), x1: HR.x + HR.w * 0.26, y1: HR.y + HR.h * 0.3, p: -dl, delay: dl });
             q++;
           }
@@ -297,8 +396,8 @@
       if (d.ghost && d.step > 0.55 && !d.ghost.done) {
         d.ghost.done = true;
         var gx = cx(d.ghost.x), gy = cy(d.ghost.y);
-        if (d.ghost.kind === 'pollen') { fx.burst(gx, gy, '#ffd83a', 14, 150); fx.pop(gx, gy - 10, '+1', '#ffe066'); }
-        else { var c = d.ghost.kind === 'blue' ? '#4b9bff' : '#ff4b4b'; fx.burst(gx, gy, c, 24, 210); fx.pop(gx, gy - 10, '+5 NECTAR', c); }
+        if (d.ghost.kind === 'pollen') { fx.burst(gx, gy, '#ffd83a', 14, 150); fx.pop(gx, gy - 10, '+' + d.ghost.pts, '#ffe066'); }
+        else { var c = d.ghost.kind === 'blue' ? '#4b9bff' : '#ff4b4b'; fx.burst(gx, gy, c, 24, 210); fx.pop(gx, gy - 10, 'NECTAR', c); }
       }
     },
     draw: function (g, ctx) {
@@ -306,19 +405,24 @@
       var d = g.data, now = performance.now(), t = now / 1000;
       ctx.save();
       if (d.crash && now - d.crash < 350) { var k = 1 - (now - d.crash) / 350; ctx.translate((Math.random() - 0.5) * 12 * k, (Math.random() - 0.5) * 12 * k); }
+      else if (d.bump && now - d.bump < 200) { var k1 = 1 - (now - d.bump) / 200; ctx.translate((Math.random() - 0.5) * 5 * k1, (Math.random() - 0.5) * 5 * k1); }
       ctx.drawImage(bg, 0, 0, W, H);
       var hive = d.hive || { n: 0, tip: 0 };
       function drawHive() {
-        // See-through while any part of you is underneath, so you can still steer
         var under = d.body && d.body.some(function (c) { return inHive(c.x, c.y); });
         d.hiveAlpha = (d.hiveAlpha == null ? 1 : d.hiveAlpha) + ((under ? 0.3 : 1) - (d.hiveAlpha == null ? 1 : d.hiveAlpha)) * 0.2;
-        var wob = hive.wobble || 0, sh = Math.min(1, wob) * (hive.tipping ? 5 : 2.5);
+        var wob = hive.wobble || 0, sh = Math.min(1, wob) * (hive.tipping || (d.red && d.red.tipping) ? 5 : 2.5);
         ctx.save();
         if (wob) { ctx.translate(HR.x + HR.w / 2, HR.y + HR.h); ctx.rotate(Math.sin(t * 38) * 0.012 * Math.min(1, wob)); ctx.translate(-(HR.x + HR.w / 2), -(HR.y + HR.h)); ctx.translate(Math.sin(t * 47) * sh, Math.cos(t * 41) * sh * 0.5); }
         ctx.globalAlpha = d.hiveAlpha;
-        Arcade.hive(ctx, HR.x, HR.y, HR.w, HR.h, t, { pips: TIP_AT, fill: { red: d.red ? Math.min(1, d.red.n / TIP_AT) : 0, blue: Math.min(1, (hive.n || 0) / TIP_AT) }, tip: { red: d.red ? d.red.tip : 0, blue: hive.tip }, nectar: { red: d.red ? d.red.nectar : 3, blue: hive.nectar == null ? 3 : hive.nectar } });
+        Arcade.hive(ctx, HR.x, HR.y, HR.w, HR.h, t, {
+          pips: TIP_AT,
+          fill: { red: d.red ? Math.min(1, d.red.n / TIP_AT) : 0, blue: Math.min(1, (hive.n || 0) / TIP_AT) },
+          tip: { red: d.red ? d.red.tip : 0, blue: hive.tip },
+          nectar: { red: d.red ? d.red.nectar : 3, blue: hive.nectar == null ? 3 : hive.nectar },
+          contents: { red: d.red ? d.red.contents : [], blue: hive.contents || [] }
+        });
         ctx.restore();
-        // The legs: solid, with hazard stripes so you can see where not to drive
         LEGS.forEach(function (l) {
           var lx = FX + l[0] * T + 5, ly = FY + l[1] * T + 5, ls = T - 10;
           ctx.save(); Arcade.rr(ctx, lx, ly, ls, ls, 5); ctx.clip();
@@ -330,10 +434,14 @@
           ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.5; Arcade.rr(ctx, lx, ly, ls, ls, 5); ctx.stroke();
         });
       }
-      // Shadow the HIVE casts on the floor (drawn under the robots)
       ctx.fillStyle = 'rgba(0,0,0,.32)'; Arcade.rr(ctx, HR.x + 6, HR.y + 10, HR.w, HR.h, 16); ctx.fill();
-      var u = T * 3, fr = u * 0.2;
-      [[FX + 2 * u, FY - WALL * 0.2], [FX + N * T + WALL * 0.2, FY + 2 * u], [FX + 4 * u, FY + N * T + WALL * 0.2], [FX - WALL * 0.2, FY + 4 * u]].forEach(function (p) { Arcade.flower(ctx, p[0], p[1], fr, t); });
+      var fr = u * 0.2, carryingRed = d.trail && d.trail.indexOf('red') >= 0;
+      FLOWERS.forEach(function (F, i) {
+        var f = d.flowers ? d.flowers[i] : { pollen: true, stack: [] };
+        if (carryingRed) F.cells.forEach(function (c) { ctx.fillStyle = 'rgba(255,75,75,' + (0.12 + 0.08 * Math.sin(t * 5)) + ')'; ctx.fillRect(FX + c.x * T + 2, FY + c.y * T + 2, T - 4, T - 4); });
+        Arcade.flower(ctx, F.px, F.py, fr, t, { owner: f.owner, top: f.stack.length ? f.stack[f.stack.length - 1] : null, empty: !f.pollen });
+        if (f.stack.length > 1) { ctx.fillStyle = '#fff'; ctx.font = '700 10px "Space Grotesk", Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('x' + f.stack.length, F.px + fr * 1.1, F.py - fr * 1.1); }
+      });
 
       if (!d.body) { // title screen
         Arcade.phoenix(ctx, cx(5), cy(14), T * 1.32, Math.PI / 2, t);
@@ -341,18 +449,19 @@
         Arcade.teamBot(ctx, cx(15), cy(5), { kind: 'normal', color: 'blue', num: '1107', face: -Math.PI / 2 }, t, T * 1.3);
         drawHive(); ctx.restore(); fx.draw(ctx); return;
       }
-      var f = g.running ? ease(d.step) : 1;
+      var f = g.running && !d.stopped ? ease(d.step) : 1;
       var bob = 1 + 0.08 * Math.sin(t * 5);
       Arcade.pollen(ctx, cx(d.pollen.x), cy(d.pollen.y), T * 0.46 * bob, true, t * 0.8);
-      // Spilled pollen (flying out of the HIVE, then sitting on the field)
+      // Loose balls: rolling out (bouncing, slowing down) or sitting on the field
       d.extra.forEach(function (p, i) {
-        var tx = cx(p.x), ty = cy(p.y);
-        if (p.fly) {
-          var q = 1 - p.fly / p.flyMax, sx = p.sx || HR.x + HR.w * 0.74, sy = p.sy || HR.y + HR.h * 0.5;
-          var x = sx + (tx - sx) * q, y = sy + (ty - sy) * q - Math.sin(Math.PI * q) * 70;
-          if (p.kind === 'nectar') Arcade.nectar(ctx, x, y, T * 0.5 * (1 + 0.5 * Math.sin(Math.PI * q)), p.color || 'blue', t * 6 + i);
-          else Arcade.pollen(ctx, x, y, T * 0.42 * (1 + 0.5 * Math.sin(Math.PI * q)), false, t * 6 + i);
-        } else if (p.kind === 'nectar') { ctx.globalAlpha = p.ttl != null && p.ttl < 2 ? 0.35 + 0.65 * Math.abs(Math.sin(p.ttl * 9)) : p.color === 'red' ? 1 : 0.75; Arcade.nectar(ctx, tx, ty, T * 0.5 * (1 + 0.06 * Math.sin(t * 5 + i)), p.color || 'blue', t + i); ctx.globalAlpha = 1; }
+        var tx = cx(p.x), ty = cy(p.y), nect = p.kind === 'nectar';
+        if (p.fly > 0) {
+          var q = Math.max(0, 1 - p.fly / p.flyMax), e = 1 - Math.pow(1 - q, 3);
+          var x = p.sx + (tx - p.sx) * e, y = p.sy + (ty - p.sy) * e, hop = Math.abs(Math.sin(q * Math.PI * 3)) * Math.pow(1 - q, 1.5) * 55;
+          ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x + 4, y + 7, T * 0.28, T * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+          if (nect) Arcade.nectar(ctx, x, y - hop, T * 0.48, p.color, e * (p.dist || 100) / 12);
+          else Arcade.pollen(ctx, x, y - hop, T * 0.42, false, e * (p.dist || 100) / 12);
+        } else if (nect) { ctx.globalAlpha = p.color === 'red' ? 1 : 0.85; Arcade.nectar(ctx, tx, ty, T * 0.5 * (1 + 0.06 * Math.sin(t * 5 + i)), p.color, t + i); ctx.globalAlpha = 1; }
         else Arcade.pollen(ctx, tx, ty, T * 0.42 * (1 + 0.05 * Math.sin(t * 5 + i)), true, t * 0.8 + i);
       });
       if (d.nectar) {
@@ -365,32 +474,36 @@
         if (d.ghost.kind === 'pollen') Arcade.pollen(ctx, cx(d.ghost.x), cy(d.ghost.y), T * 0.46 * gs, false);
         else Arcade.nectar(ctx, cx(d.ghost.x), cy(d.ghost.y), T * 0.5 * gs, d.ghost.kind);
       }
+      // Programmed AUTO path
+      if (d.phase === 'program' || (d.phase === 'auto' && d.plan.length)) {
+        var pc = d.phase === 'program' ? d.planCells : [d.body[0]].concat(d.planCells.slice(d.planCells.length - d.plan.length));
+        ctx.strokeStyle = 'rgba(255,138,31,.85)'; ctx.lineWidth = 4; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -t * 30;
+        ctx.beginPath(); pc.forEach(function (c, i) { ctx[i ? 'lineTo' : 'moveTo'](cx(c.x), cy(c.y)); }); ctx.stroke(); ctx.setLineDash([]);
+        pc.forEach(function (c, i) { if (i) { ctx.fillStyle = underRed(c.x, c.y) ? '#ff4b4b' : flowerAt(c.x, c.y) >= 0 ? '#ff9ad5' : 'rgba(255,138,31,.9)'; ctx.beginPath(); ctx.arc(cx(c.x), cy(c.y), 4, 0, Math.PI * 2); ctx.fill(); } });
+        var endC = pc[pc.length - 1]; ctx.strokeStyle = '#ffb020'; ctx.lineWidth = 2; ctx.strokeRect(FX + endC.x * T + 3, FY + endC.y * T + 3, T - 6, T - 6);
+      }
       for (var i = d.body.length - 1; i >= 1; i--) {
         var a = d.prev[i] || d.body[i], b = d.body[i];
-        var bx = cx(a.x) + (cx(b.x) - cx(a.x)) * f, by = cy(a.y) + (cy(b.y) - cy(a.y)) * f;
-        if ((d.trail || [])[i - 1] === 'nectar') Arcade.nectar(ctx, bx, by, T * 0.42, 'red', d.roll + i * 0.7);
+        var bx = cx(a.x) + (cx(b.x) - cx(a.x)) * f, by = cy(a.y) + (cy(b.y) - cy(a.y)) * f, kd = (d.trail || [])[i - 1];
+        if (kd === 'red' || kd === 'blue') Arcade.nectar(ctx, bx, by, T * 0.42, kd, d.roll + i * 0.7);
         else Arcade.pollen(ctx, bx, by, T * 0.38, false, d.roll + i * 0.7);
       }
-      // Rival robot
       var r = d.rival;
       if (r) {
         var rf = r.state === 'shoot' || !r.moving ? 1 : ease(Math.min(1, r.step));
         var rx = cx(r.prev.x) + (cx(r.cell.x) - cx(r.prev.x)) * rf, ry = cy(r.prev.y) + (cy(r.cell.y) - cy(r.prev.y)) * rf;
-        if (r.state === 'exit') { rx = cx(ENTRY.x) + r.exitT * T * 4; ry = cy(ENTRY.y); ctx.globalAlpha = Math.max(0, 1 - r.exitT / 0.7); }
-        r.face = r.face == null ? angleOf(r.faceV) : lerpAngle(r.face, r.state === 'exit' ? angleOf([1, 0]) : angleOf(r.faceV), 0.25);
+        r.face = r.face == null ? angleOf(r.faceV) : lerpAngle(r.face, angleOf(r.faceV), 0.25);
         Arcade.teamBot(ctx, rx, ry, { kind: 'normal', color: 'blue', num: r.num, face: r.face, loaded: r.carry }, t, T * 1.3);
-        ctx.globalAlpha = 1;
       }
       var h0 = d.prev[0] || d.body[0], h1 = d.body[0];
       var hx = cx(h0.x) + (cx(h1.x) - cx(h0.x)) * f, hy = cy(h0.y) + (cy(h1.y) - cy(h0.y)) * f;
       var ang = lerpAngle(angleOf(DIRS[d.prevDir]), angleOf(DIRS[d.dir]), ease(f * 2));
       var rk = (d.recoil || 0) * 4; Arcade.phoenix(ctx, hx - Math.sin(ang) * rk, hy + Math.cos(ang) * rk, T * 1.32, ang, d.roll / 6);
       drawHive();
-      // Shots flying into the HIVE: shadow on the floor, a motion streak, spin, and a landing ripple
       (d.shots || []).forEach(function (s) {
-        var nect = s.kind === 'nectar', col = s.team === 'red' ? '255,75,75' : '75,155,255';
-        function ball(x, y, r, spin) { if (nect) Arcade.nectar(ctx, x, y, r * 1.1, 'red', spin); else Arcade.pollen(ctx, x, y, r, false, spin); }
-        if (s.p < 0) {   // rolling up the trail into the robot
+        var nect = s.kind !== 'pollen', col = s.team === 'red' ? '255,75,75' : '75,155,255';
+        function ball(x, y, r, spin) { if (nect) Arcade.nectar(ctx, x, y, r * 1.1, s.kind, spin); else Arcade.pollen(ctx, x, y, r, false, spin); }
+        if (s.p < 0) {
           if (s.tx == null) return;
           var k = ease(1 + s.p / s.delay * 1.25);
           ball(s.tx + (s.x0 - s.tx) * k, s.ty + (s.y0 - s.ty) * k, T * 0.38 * (1 - 0.25 * k), s.p * 20);
@@ -400,13 +513,13 @@
         var gx = s.x0 + (s.x1 - s.x0) * q, gy = s.y0 + (s.y1 - s.y0) * q;
         ctx.fillStyle = 'rgba(0,0,0,' + (0.32 * (1 - 0.6 * h)) + ')';
         ctx.beginPath(); ctx.ellipse(gx + 6, gy + 8, T * 0.3 * (1 - 0.4 * h), T * 0.14 * (1 - 0.4 * h), 0, 0, Math.PI * 2); ctx.fill();
-        var r = T * 0.36 * (1 + 0.55 * h) * (1 - 0.25 * q);
-        for (var k2 = 4; k2 >= 1; k2--) {   // motion streak
+        var rr = T * 0.36 * (1 + 0.55 * h) * (1 - 0.25 * q);
+        for (var k2 = 4; k2 >= 1; k2--) {
           var pq = Math.max(0, q - k2 * 0.035), px = s.x0 + (s.x1 - s.x0) * pq, py = s.y0 + (s.y1 - s.y0) * pq - Math.sin(Math.PI * pq) * arc;
-          ctx.fillStyle = 'rgba(' + (nect ? col : '255,216,58') + ',' + (0.22 - k2 * 0.04) + ')';
-          ctx.beginPath(); ctx.arc(px, py, r * (1 - k2 * 0.12), 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(' + (nect ? (s.kind === 'blue' ? '75,155,255' : '255,75,75') : '255,216,58') + ',' + (0.22 - k2 * 0.04) + ')';
+          ctx.beginPath(); ctx.arc(px, py, rr * (1 - k2 * 0.12), 0, Math.PI * 2); ctx.fill();
         }
-        ball(gx, gy - h * arc, r, q * 14);
+        ball(gx, gy - h * arc, rr, q * 14);
       });
       (d.rings || []).forEach(function (r) {
         var k = r.t / 0.45;
@@ -425,10 +538,39 @@
       }
       ctx.fillStyle = '#ffe066'; ctx.font = '700 9px "Space Grotesk", Inter, sans-serif'; ctx.fillText('POLLINATOR', px + pw / 2, py + 46);
       ctx.font = '700 20px "Space Grotesk", Inter, sans-serif'; ctx.fillText(d.rp + ' RP', px + pw / 2, py + 66);
+      // Match scoreboard
+      var sbw = 300, sbx = W / 2 - sbw / 2, sby = FY + 4;
+      ctx.fillStyle = 'rgba(0,0,0,.62)'; Arcade.rr(ctx, sbx, sby, sbw, 30, 15); ctx.fill();
+      ctx.fillStyle = '#c81e2e'; Arcade.rr(ctx, sbx + 4, sby + 4, 74, 22, 11); ctx.fill();
+      ctx.fillStyle = '#1b5fe0'; Arcade.rr(ctx, sbx + sbw - 78, sby + 4, 74, 22, 11); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '700 14px "Space Grotesk", Inter, sans-serif';
+      ctx.fillText(g.score, sbx + 41, sby + 16); ctx.fillText(d.blue, sbx + sbw - 41, sby + 16);
+      var label = d.phase === 'program' ? 'PROGRAM AUTO' : d.phase === 'auto' ? 'AUTO  ' + clock(AUTO_MAX - d.clock) : 'TELEOP  ' + clock(d.clock);
+      ctx.fillStyle = d.phase === 'teleop' && d.clock < 15 ? (Math.sin(t * 10) > 0 ? '#ff4b4b' : '#fff') : d.phase === 'teleop' ? '#fff' : '#ffb020';
+      ctx.font = '700 12px "Space Grotesk", Inter, sans-serif'; ctx.fillText(label, W / 2, sby + 16);
+      // Programming panel
+      if (d.phase === 'program' && g.running) {
+        ctx.fillStyle = 'rgba(10,12,16,.82)'; Arcade.rr(ctx, FX + 50, FY + 42, N * T - 100, 116, 12); ctx.fill();
+        ctx.fillStyle = '#ffb020'; ctx.font = '700 15px "Space Grotesk", Inter, sans-serif'; ctx.fillText('PROGRAM YOUR AUTONOMOUS', W / 2, FY + 62);
+        ctx.fillStyle = '#dfe3ea'; ctx.font = '500 12px Inter, sans-serif';
+        ctx.fillText('Arrow keys (or swipes) draw the path. Back up to undo.', W / 2, FY + 84);
+        ctx.fillText('Pass under the red hive to launch. Steps: ' + d.plan.length + '/' + PLAN_MAX, W / 2, FY + 102);
+        button(ctx, BTN.undo, 'UNDO', false); button(ctx, BTN.run, 'RUN AUTO', true);
+      }
+      if (d.phase === 'teleop' && d.stopped && d.clock > TELEOP - 3) { ctx.fillStyle = '#fff'; ctx.font = '700 13px "Space Grotesk", Inter, sans-serif'; ctx.fillText('Your robot now. Press an arrow key to drive.', W / 2, FY + 52); }
       if (d.flash) { ctx.fillStyle = 'rgba(255,255,255,' + d.flash * 0.35 + ')'; ctx.fillRect(0, 0, W, H); }
       fx.draw(ctx);
     },
-    keyDown: function (g, k) { if (DIRS[k]) turn(g, k); },
-    swipe: function (g, dir) { turn(g, dir); }
+    keyDown: function (g, k) {
+      var d = g.data;
+      if (d.phase === 'program') { if (DIRS[k]) addPlan(d, k); else if (k === 'action' || k === 'enter') runAuto(g, d); return; }
+      if (d.phase === 'teleop') { if (DIRS[k]) turn(g, k); else if (k === 'action') { d.stopped = !d.stopped; d.queue = []; } }
+    },
+    swipe: function (g, dir) { var d = g.data; if (d.phase === 'program') addPlan(d, dir); else if (d.phase === 'teleop') turn(g, dir); },
+    tap: function (g, x, y) {
+      var d = g.data; if (d.phase !== 'program') return;
+      if (inBtn(BTN.run, x, y)) runAuto(g, d);
+      else if (inBtn(BTN.undo, x, y) && d.plan.length) { d.plan.pop(); d.planCells.pop(); }
+    }
   });
 })();

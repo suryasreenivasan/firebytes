@@ -89,5 +89,12 @@
   "title": "Launching looks better in Pollen Run",
   "text": "When you drive under the red hive, your balls now roll up the trail into the robot and fire one at a time. Each shot has a flash, a shadow on the floor and a streak behind it, and it splashes into the hive with a ripple. The robot kicks back a little with every shot.",
   "link": "https://firebytes32734.com/games/pollen-run"
+ },
+ {
+  "id": "2026-12-10-pollen-run-match",
+  "date": "2026-12-10",
+  "title": "Pollen Run is a real match now",
+  "text": "Pollen Run plays like a BIOBUZZ match now. You program an autonomous path before it starts, auto runs it for double points, then you get two minutes of teleop against a blue robot that's on the field the whole time. Crashing doesn't end your game anymore, it just stops you.\n\nThe hive tips at eight pollen (five nectar or three of each also work), shows what you've scored inside it, and when it tips everything rolls out across the field, including the three nectar it starts with. Flowers count now too: put red nectar on one to score, own it at the buzzer and knock its pollen loose. You can grab blue nectar, but it's a foul.",
+  "link": "https://firebytes32734.com/games/pollen-run"
  }
 ]
