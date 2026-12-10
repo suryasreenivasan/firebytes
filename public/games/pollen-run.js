@@ -54,7 +54,7 @@
     if (d.pollen) t[key(d.pollen.x, d.pollen.y)] = 1;
     if (d.nectar) t[key(d.nectar.x, d.nectar.y)] = 1;
     d.extra.forEach(function (p) { t[key(p.x, p.y)] = 1; });
-    (d.bots || []).forEach(function (b) { t[key(b.cell.x, b.cell.y)] = 1; t[key(b.prev.x, b.prev.y)] = 1; });
+    (d.bots || []).forEach(function (b) { t[key(b.cell.x, b.cell.y)] = 1; t[key(b.prev.x, b.prev.y)] = 1; (b.trail || []).forEach(function (c) { t[key(c.x, c.y)] = 1; }); });
     return t;
   }
   function open(t, x, y) { return inField(x, y) && !inHive(x, y) && !t[key(x, y)] && flowerAt(x, y) < 0; }
@@ -187,7 +187,7 @@
     var h = d.body[0], v = DIRS[d.dir];
     STEPS.forEach(function (s) { b[key(h.x + s[0], h.y + s[1])] = 1; });
     if (!d.stopped) { b[key(h.x + v[0] * 2, h.y + v[1] * 2)] = 1; }
-    d.bots.forEach(function (o) { if (o === me) return; b[key(o.cell.x, o.cell.y)] = 1; b[key(o.prev.x, o.prev.y)] = 1; if (o.next) b[key(o.next.x, o.next.y)] = 1; });
+    d.bots.forEach(function (o) { if (o === me) return; b[key(o.cell.x, o.cell.y)] = 1; b[key(o.prev.x, o.prev.y)] = 1; if (o.next) b[key(o.next.x, o.next.y)] = 1; o.trail.forEach(function (c) { b[key(c.x, c.y)] = 1; }); });
     return b;
   }
   // Breadth-first search to the nearest cell that passes goal(). Returns { first step, goal cell } or null.
@@ -279,6 +279,7 @@
   }
   function updateBots(g, d, dt) {
     d.bots.forEach(function (b) {
+      fitTrail(b);
       if (b.shooting) {
         b.shootT -= dt;
         if (b.shootT > 0) return;
@@ -303,19 +304,34 @@
       var n = botStep(g, d, b);
       b.next = n;
       if (n) {
-        b.faceV = [n.x - c.x, n.y - c.y]; b.cell = n; b.moving = true; b.stuck = 0;
+        b.faceV = [n.x - c.x, n.y - c.y]; b.cell = n; b.moving = true; b.stuck = 0; botMoved(b, c);
         if (!b.left) { b.left = true; if (d.phase === 'auto') addPts(g, d, b.team, LEAVE); }
       } else {
         b.moving = false; b.step = 0.5; b.stuck = (b.stuck || 0) + 1;
         if (b.stuck > 6 && b.blockedOnly && !b.shooting) {   // wiggle loose if it's boxed in
           var bl = botBlocked(d, b), opts = STEPS.map(function (s) { return { x: c.x + s[0], y: c.y + s[1] }; }).filter(function (m) { return inField(m.x, m.y) && !inHive(m.x, m.y) && !bl[key(m.x, m.y)]; });
-          if (opts.length) { var m = Arcade.pick(opts); b.faceV = [m.x - c.x, m.y - c.y]; b.cell = m; b.moving = true; b.stuck = 0; }
+          if (opts.length) { var m = Arcade.pick(opts); b.faceV = [m.x - c.x, m.y - c.y]; b.cell = m; b.moving = true; b.stuck = 0; botMoved(b, c); }
         }
       }
     });
   }
+  // The balls a robot carries trail behind it, one per cell, like yours (at most 4 for the AI robots)
+  function fitTrail(b) {
+    while (b.trail.length > b.carry.length) b.trail.pop();
+    while (b.trail.length < b.carry.length) { var l = b.trail[b.trail.length - 1] || b.cell; b.trail.push({ x: l.x, y: l.y }); }
+    while (b.trailPrev.length > b.trail.length) b.trailPrev.pop();
+    while (b.trailPrev.length < b.trail.length) { var q = b.trail[b.trailPrev.length]; b.trailPrev.push({ x: q.x, y: q.y }); }
+  }
+  function botMoved(b, from) {
+    // like your trail: each ball slides into the spot of the one ahead of it
+    var old = b.trail.map(function (c) { return { x: c.x, y: c.y }; });
+    b.trail.unshift({ x: from.x, y: from.y });
+    while (b.trail.length > b.carry.length) b.trail.pop();
+    b.trailPrev = b.trail.map(function (c, i) { return old[i] ? { x: old[i].x, y: old[i].y } : { x: c.x, y: c.y }; });
+    fitTrail(b);
+  }
   function makeBot(team, cell, face) {
-    return { team: team, cell: { x: cell.x, y: cell.y }, prev: { x: cell.x, y: cell.y }, step: Math.random() * 0.5, speed: 3.9, faceV: face, carry: ['pollen', 'pollen', 'pollen', 'pollen'], num: null, moving: false, left: false, mode: 'collect', flower: -1 };
+    return { team: team, trail: [], trailPrev: [], cell: { x: cell.x, y: cell.y }, prev: { x: cell.x, y: cell.y }, step: Math.random() * 0.5, speed: 3.9, faceV: face, carry: ['pollen', 'pollen', 'pollen', 'pollen'], num: null, moving: false, left: false, mode: 'collect', flower: -1 };
   }
 
   // ---------- HIVE ----------
@@ -452,7 +468,7 @@
         var h = d.body[0], v = DIRS[d.dir], n = { x: h.x + v[0], y: h.y + v[1] };
         var hold = function () { d.prev = d.body.map(function (c) { return { x: c.x, y: c.y }; }); d.step = 0; };
         if (d.stopped) { hold(); break; }
-        var hitBot = d.bots.some(function (b) { return same(n, b.cell) || (b.moving && same(n, b.prev)); });
+        var hitBot = d.bots.some(function (b) { return same(n, b.cell) || (b.moving && same(n, b.prev)) || b.trail.some(function (c) { return same(n, c); }); });
         if (!inField(n.x, n.y) || inLeg(n.x, n.y) || hitBot) {
           d.bump = performance.now(); fx.burst(cx(h.x) + v[0] * T * 0.5, cy(h.y) + v[1] * T * 0.5, '#ffb020', 8, 120);
           if (d.phase === 'teleop') d.stopped = true;
@@ -597,9 +613,14 @@
         var rf = r.shooting || !r.moving || !g.running || d.phase === 'program' ? 1 : ease(Math.min(1, r.step));
         var rx = cx(r.prev.x) + (cx(r.cell.x) - cx(r.prev.x)) * rf, ry = cy(r.prev.y) + (cy(r.cell.y) - cy(r.prev.y)) * rf;
         r.face = r.face == null ? angleOf(r.faceV) : lerpAngle(r.face, angleOf(r.faceV), 0.25);
-        Arcade.teamBot(ctx, rx, ry, { kind: 'normal', color: r.team, num: r.num, face: r.face, loaded: r.carry.length }, t, T * 1.3);
-        var nk = r.carry.filter(function (k) { return k !== 'pollen'; });
-        if (nk.length) Arcade.nectar(ctx, rx + T * 0.45, ry - T * 0.45, T * 0.2, nk[0]);
+        if (!r.trail) { r.trail = []; r.trailPrev = []; }
+        fitTrail(r);
+        for (var ti = r.trail.length - 1; ti >= 0; ti--) {
+          var ta = r.trailPrev[ti] || r.trail[ti], tb = r.trail[ti], kk = r.carry[ti];
+          var tx = cx(ta.x) + (cx(tb.x) - cx(ta.x)) * rf, ty = cy(ta.y) + (cy(tb.y) - cy(ta.y)) * rf;
+          if (kk === 'pollen') Arcade.pollen(ctx, tx, ty, T * 0.38, false, t * 3 + ti); else Arcade.nectar(ctx, tx, ty, T * 0.42, kk, t * 3 + ti);
+        }
+        Arcade.teamBot(ctx, rx, ry, { kind: 'normal', color: r.team, num: r.num, face: r.face, loaded: 0 }, t, T * 1.3);
       });
       var h0 = d.prev[0] || d.body[0], h1 = d.body[0];
       var hx = cx(h0.x) + (cx(h1.x) - cx(h0.x)) * f, hy = cy(h0.y) + (cy(h1.y) - cy(h0.y)) * f;

@@ -124,5 +124,12 @@
   "title": "Pollen Run: carry everything, and a clear nectar prompt",
   "text": "Your robot can carry as many balls as you want again (the AI robots still stick to 4). When a hive tip unlocks a nectar, a red banner now pops up telling you to press N, the + Nectar button turns into a big flashing N, and the loading zone lights up where it'll drop.",
   "link": "https://firebytes32734.com/games/pollen-run"
+ },
+ {
+  "id": "2026-12-10-pollen-run-bot-trails",
+  "date": "2026-12-10",
+  "title": "Pollen Run: every robot shows what it's carrying",
+  "text": "Your partner and the blue robots now drag their balls behind them just like you do, up to 4 each like the real rule. Those trails are solid, so you can't drive through another robot's balls, and they steer around yours.",
+  "link": "https://firebytes32734.com/games/pollen-run"
  }
 ]
