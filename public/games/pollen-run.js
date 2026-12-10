@@ -176,7 +176,14 @@
   function updateHive(g, d, dt) {
     for (var i = d.shots.length - 1; i >= 0; i--) {
       var s = d.shots[i]; s.p += dt / 0.6;
+      var col = s.team === 'red' ? '#ff4b4b' : '#4b9bff';
+      if (s.p >= 0 && !s.fired) {   // leaves the shooter: muzzle flash
+        s.fired = true; fx.burst(s.x0, s.y0, col, 9, 150); fx.burst(s.x0, s.y0, '#fff3c4', 4, 90);
+        d.rings.push({ x: s.x0, y: s.y0, t: 0, c: col, r0: 6, r1: 24 });
+        if (s.team === 'red') d.recoil = 1;
+      }
       if (s.p < 1) continue;
+      d.rings.push({ x: s.x1, y: s.y1, t: 0, c: col, r0: 8, r1: 42 });
       d.shots.splice(i, 1);
       var name = s.team === 'red' ? 'red' : 'blue', h = name === 'red' ? d.red : d.hive, w = s.w || 1;
       if (name === 'red') h.pending = Math.max(0, h.pending - w);
@@ -189,6 +196,8 @@
     tipStep(g, d, d.red, 'red', dt);
     tipStep(g, d, d.hive, 'blue', dt);
     d.rpFlash = Math.max(0, (d.rpFlash || 0) - dt);
+    d.recoil = Math.max(0, (d.recoil || 0) - dt * 6);
+    d.rings.forEach(function (r) { r.t += dt; }); d.rings = d.rings.filter(function (r) { return r.t < 0.45; });
     d.hive.wobble = Math.max(0, (d.hive.wobble || 0) - dt);
     [['red', d.red], ['blue', d.hive]].forEach(function (e) { if (e[1].tipping && e[1].tipT > 0 && Math.random() < dt * 30) fx.burst(HR.x + HR.w * (SIDE_X[e[0]] + (Math.random() - 0.5) * 0.3), HR.y + HR.h * Math.random(), e[0] === 'red' ? '#ff4b4b' : '#4b9bff', 2, 90); });
     d.extra.forEach(function (p) { if (p.fly) p.fly = Math.max(0, p.fly - dt); if (p.ttl != null) p.ttl -= dt; });
@@ -216,7 +225,7 @@
         body: body, prev: body.map(function (c) { return { x: c.x, y: c.y }; }), dir: 'right', prevDir: 'right', queue: [], step: 0, speed: 7,
         nectar: null, nectarT: 0, eaten: 0, flash: 0, roll: 0, ghost: null, crash: 0,
         extra: [], rival: null, nextRival: RIVAL_FIRST, shots: [], hive: { n: 0, tip: 0, tipping: false, tipped: false, nectar: 3, pollenIn: 0, nectarIn: 0 },
-        red: { n: 0, pending: 0, tip: 0, tipping: false, tipT: 0, from: 0, tips: 0, nectar: 3, pollenIn: 0, nectarIn: 0 }, rp: 0, rpFlash: 0, trail: []
+        red: { n: 0, pending: 0, tip: 0, tipping: false, tipT: 0, from: 0, tips: 0, nectar: 3, pollenIn: 0, nectarIn: 0 }, rp: 0, rpFlash: 0, trail: [], rings: [], recoil: 0
       };
       g.data.pollen = free(g.data);
       fx.clear();
@@ -278,7 +287,8 @@
           while (d.trail.length && d.red.n + d.red.pending < TIP_AT - 0.01) {
             var kind = d.trail.pop(), w = kind === 'nectar' ? NECTAR_W : 1, tc = d.body.pop(); d.prev.pop();
             d.red.pending += w;
-            d.shots.push({ team: 'red', kind: kind, w: w, x0: cx(tc.x), y0: cy(tc.y), x1: HR.x + HR.w * 0.26, y1: HR.y + HR.h * 0.3, p: -q * 0.12 });
+            var dl = 0.3 + q * 0.22;   // each ball rolls up the trail into the robot, then fires
+            d.shots.push({ team: 'red', kind: kind, w: w, tx: cx(tc.x), ty: cy(tc.y), x0: cx(n.x), y0: cy(n.y), x1: HR.x + HR.w * 0.26, y1: HR.y + HR.h * 0.3, p: -dl, delay: dl });
             q++;
           }
           if (q) fx.pop(cx(n.x), cy(n.y) - 16, 'LAUNCH x' + q, '#ff8a8a');
@@ -374,14 +384,34 @@
       var h0 = d.prev[0] || d.body[0], h1 = d.body[0];
       var hx = cx(h0.x) + (cx(h1.x) - cx(h0.x)) * f, hy = cy(h0.y) + (cy(h1.y) - cy(h0.y)) * f;
       var ang = lerpAngle(angleOf(DIRS[d.prevDir]), angleOf(DIRS[d.dir]), ease(f * 2));
-      Arcade.phoenix(ctx, hx, hy, T * 1.32, ang, d.roll / 6);
+      var rk = (d.recoil || 0) * 4; Arcade.phoenix(ctx, hx - Math.sin(ang) * rk, hy + Math.cos(ang) * rk, T * 1.32, ang, d.roll / 6);
       drawHive();
-      // Shots flying into the HIVE
+      // Shots flying into the HIVE: shadow on the floor, a motion streak, spin, and a landing ripple
       (d.shots || []).forEach(function (s) {
-        if (s.p < 0) return;
-        var x = s.x0 + (s.x1 - s.x0) * s.p, y = s.y0 + (s.y1 - s.y0) * s.p - Math.sin(Math.PI * s.p) * 60;
-        if (s.kind === 'nectar') Arcade.nectar(ctx, x, y, T * 0.4 * (1 + 0.6 * Math.sin(Math.PI * s.p)), 'red', s.p * 12);
-        else Arcade.pollen(ctx, x, y, T * 0.36 * (1 + 0.6 * Math.sin(Math.PI * s.p)), false, s.p * 12);
+        var nect = s.kind === 'nectar', col = s.team === 'red' ? '255,75,75' : '75,155,255';
+        function ball(x, y, r, spin) { if (nect) Arcade.nectar(ctx, x, y, r * 1.1, 'red', spin); else Arcade.pollen(ctx, x, y, r, false, spin); }
+        if (s.p < 0) {   // rolling up the trail into the robot
+          if (s.tx == null) return;
+          var k = ease(1 + s.p / s.delay * 1.25);
+          ball(s.tx + (s.x0 - s.tx) * k, s.ty + (s.y0 - s.ty) * k, T * 0.38 * (1 - 0.25 * k), s.p * 20);
+          return;
+        }
+        var q = s.p, h = Math.sin(Math.PI * q), arc = 95;
+        var gx = s.x0 + (s.x1 - s.x0) * q, gy = s.y0 + (s.y1 - s.y0) * q;
+        ctx.fillStyle = 'rgba(0,0,0,' + (0.32 * (1 - 0.6 * h)) + ')';
+        ctx.beginPath(); ctx.ellipse(gx + 6, gy + 8, T * 0.3 * (1 - 0.4 * h), T * 0.14 * (1 - 0.4 * h), 0, 0, Math.PI * 2); ctx.fill();
+        var r = T * 0.36 * (1 + 0.55 * h) * (1 - 0.25 * q);
+        for (var k2 = 4; k2 >= 1; k2--) {   // motion streak
+          var pq = Math.max(0, q - k2 * 0.035), px = s.x0 + (s.x1 - s.x0) * pq, py = s.y0 + (s.y1 - s.y0) * pq - Math.sin(Math.PI * pq) * arc;
+          ctx.fillStyle = 'rgba(' + (nect ? col : '255,216,58') + ',' + (0.22 - k2 * 0.04) + ')';
+          ctx.beginPath(); ctx.arc(px, py, r * (1 - k2 * 0.12), 0, Math.PI * 2); ctx.fill();
+        }
+        ball(gx, gy - h * arc, r, q * 14);
+      });
+      (d.rings || []).forEach(function (r) {
+        var k = r.t / 0.45;
+        ctx.strokeStyle = 'rgba(' + (r.c === '#ff4b4b' ? '255,75,75' : '75,155,255') + ',' + (0.9 * (1 - k)) + ')'; ctx.lineWidth = 3 * (1 - k) + 1;
+        ctx.beginPath(); ctx.arc(r.x, r.y, r.r0 + (r.r1 - r.r0) * ease(k), 0, Math.PI * 2); ctx.stroke();
       });
       ctx.restore();
       // Pollinator ranking point tracker in the red ALLIANCE AREA
