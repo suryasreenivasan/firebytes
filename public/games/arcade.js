@@ -460,15 +460,18 @@
     }
     var pulse = 0.55 + 0.45 * Math.sin(t * 2.4);
     var halfW = w / 2, cw = halfW * 0.6, ch = top * 0.4;
-    var fill = opt.fill || {}, tip = opt.tip || {};
+    var fill = opt.fill || {}, tip = opt.tip || {}, PIPS = opt.pips || 6;
     [['#ff4b4b', '255,75,75', x + halfW * 0.52, 'red', 0], ['#4b9bff', '75,155,255', x + w - halfW * 0.52, 'blue', 1]].forEach(function (hv) {
       var name = hv[3], tp = tip[name] || 0, fl = fill[name] || 0;
       ctx.save();
       // Tipping turns the HIVE right over on its pivot: it lifts toward you, swings round to the other side
       // and lands upside down, so the open CELL ends up facing the other way.
-      var lift = Math.sin(Math.PI * tp);
-      if (tp > 0 && tp < 1) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,' + (0.35 * lift) + ')'; ctx.beginPath(); ctx.ellipse(hv[2] + 10 * lift, pivotY + 14 * lift, cw * (0.6 + 0.4 * lift), top * 0.45, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
-      ctx.translate(hv[2], pivotY - lift * top * 0.12); ctx.rotate(Math.PI * tp); ctx.scale(1 + 0.22 * lift, 1 + 0.22 * lift); ctx.translate(-hv[2], -pivotY);
+      // It swings over the pivot axle (which runs left to right), so seen from above it squashes flat, lifts
+      // toward you and comes down mirrored. tp can overshoot a little at the end for a heavy landing.
+      var lift = Math.abs(Math.sin(Math.PI * tp)), cs = Math.cos(Math.PI * tp), moving = tp > 0.001 && tp < 0.999;
+      if (moving) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,' + (0.4 * lift) + ')'; ctx.beginPath(); ctx.ellipse(hv[2] + 12 * lift, pivotY + 18 * lift, cw * (0.62 + 0.4 * lift), top * (0.12 + 0.3 * Math.abs(cs)), 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      var sy = Math.abs(cs) < 0.08 ? (cs < 0 ? -0.08 : 0.08) : cs;
+      ctx.translate(hv[2], pivotY - lift * top * 0.2); ctx.scale(1 + 0.2 * lift, sy * (1 + 0.2 * lift)); ctx.translate(-hv[2], -pivotY);
       var glow = 'rgba(' + hv[1] + ',' + (pulse * (0.6 + fl * 0.4)) + ')';
       var openUp = hv[4] === 0;
       cell(hv[2], y + top * 0.26, cw, ch, true, hv[0], glow, openUp);
@@ -477,15 +480,17 @@
       var oy = openUp ? y + top * 0.28 : y + top * 0.72, br = Math.min(cw, ch) * 0.16;
       var nn = opt.nectar && opt.nectar[name] != null ? opt.nectar[name] : 3;
       [-1, 0, 1].slice(0, nn).forEach(function (k) { A.nectar(ctx, hv[2] + k * br * 2.1, oy, br, name); });
-      var n = Math.round(fl * 6);
+      var n = Math.round(fl * PIPS);
       for (var i = 0; i < n; i++) A.pollen(ctx, hv[2] - br * 2.6 + (i % 3) * br * 2.6, oy + (openUp ? -1 : 1) * (br * 1.9 + Math.floor(i / 3) * br * 1.5), br * 0.8);
+      // Mid-flip: the CELL's edge catches the light
+      if (moving && lift > 0.15) { ctx.globalAlpha = lift * 0.8; ctx.fillStyle = hv[0]; A.rr(ctx, hv[2] - cw * 0.55, pivotY - 3, cw * 1.1, 6, 3); ctx.fill(); ctx.fillStyle = '#fff'; ctx.globalAlpha = lift * 0.5; A.rr(ctx, hv[2] - cw * 0.4, pivotY - 1, cw * 0.8, 2, 1); ctx.fill(); ctx.globalAlpha = 1; }
       ctx.restore();
       // Fill pips under the HIVE
       if (opt.fill) {
-        for (var p = 0; p < 6; p++) {
-          var on = p < Math.round(fl * 6);
+        for (var p = 0; p < PIPS; p++) {
+          var on = p < Math.round(fl * PIPS);
           ctx.fillStyle = on ? hv[0] : 'rgba(255,255,255,.12)';
-          ctx.beginPath(); ctx.arc(hv[2] - 25 + p * 10, y + h - depth * 0.45, 3.2, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(hv[2] - (PIPS - 1) * 5 + p * 10, y + h - depth * 0.45, 3.2, 0, Math.PI * 2); ctx.fill();
         }
       }
     });

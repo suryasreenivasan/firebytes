@@ -1,7 +1,8 @@
 // Pollen Run: drive The Phoenix around the BIOBUZZ field collecting pollen. Every ball you carry trails behind you.
 // Don't hit the wall, your own trail, or the other team's robot. The HIVE stands on four corner legs: you can drive
 // under it, but the legs (striped pads) are solid. Drive under the RED side to launch your trail into the red CELL.
-// Like the real HIVE it tips at the weight of 8 POLLEN (NECTAR weighs about 1.67x as much) for +20.
+// It tips at the weight of 7 POLLEN (NECTAR weighs about 1.67x as much) for +20, and everything inside falls out:
+// the POLLEN you launched plus the three red NECTAR it holds. You can only collect your own (red) NECTAR.
 // 4 tips earns the first POLLINATOR ranking point and 7 tips the second (Competition Manual, Table 10-2).
 // After a while a rival robot drives in, collects pollen and shoots it into the blue HIVE. Eight shots tip the HIVE
 // and seven pollen spill out, then the rival leaves. NECTAR shows up next to the HIVE for bonus points.
@@ -15,7 +16,7 @@
   var STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   var TEAMS = ['1107', '4466', '9779', '16236', '23014', '11115', '7477', '18438'];
   var ENTRY = { x: 17, y: 13 };                        // the rival comes in next to the blue LOADING ZONE
-  var RIVAL_FIRST = 8, RIVAL_AGAIN = 10, TIP_AT = 8, SPILL = 7, NECTAR_SPILL = 3, TIP_POINTS = 20, RP_TIPS = [4, 7], NECTAR_W = 5 / 3;
+  var RIVAL_FIRST = 8, RIVAL_AGAIN = 10, TIP_AT = 7, TIP_POINTS = 20, RP_TIPS = [4, 7], NECTAR_W = 5 / 3;
   var fx = Arcade.fx(), bg = null;
 
   // The HIVE's legs: solid cells at its four corners. Everything else under the HIVE is open.
@@ -129,66 +130,69 @@
     if (n) { r.faceV = [n.x - r.cell.x, n.y - r.cell.y]; r.cell = n; r.moving = true; }
     else { r.moving = false; r.step = 0.6; } // wait a moment and try again
   }
+  var SIDE_X = { red: 0.26, blue: 0.74 };
+  function backOut(t) { if (t <= 0) return 0; if (t >= 1) return 1; var c = 1.5, u = t - 1; return 1 + (c + 1) * u * u * u + c * u * u; }
+  function startTip(g, d, h, name) {
+    h.tipping = true; h.spilled = false; h.slammed = false; h.tipT = -0.3; h.from = h.tip; d.hive.wobble = 1.6;
+    if (name === 'red') {
+      h.tips++; g.setScore(g.score + TIP_POINTS);
+      fx.pop(HR.x + HR.w * 0.26, HR.y - 10, 'RED HIVE TIPPED! +' + TIP_POINTS, '#ff4b4b');
+      var tier = RP_TIPS.indexOf(h.tips);
+      if (tier >= 0) { d.rp++; d.rpFlash = 1.6; fx.pop(HR.x + HR.w / 2, HR.y + HR.h + 24, 'POLLINATOR ' + (tier + 1) + ' RP!', '#ffe066'); }
+    } else fx.pop(HR.x + HR.w * 0.74, HR.y - 10, 'BLUE HIVE TIPPED!', '#4b9bff');
+  }
+  // Everything inside falls out: the POLLEN that was scored plus the NECTAR the HIVE was holding
+  function spill(d, h, name) {
+    var nP = h.pollenIn, nN = h.nectarIn + h.nectar, total = nP + nN;
+    var sx = HR.x + HR.w * SIDE_X[name], sy = HR.y + HR.h * 0.5, near = function (s) { return name === 'red' ? s.x <= HIVE.x0 + 3 : s.x >= HIVE.x1 - 3; };
+    var spots = [], used = {};
+    for (var ring = 1; ring <= 5 && spots.length < total; ring++) aroundHive(d, ring).filter(near).sort(function () { return Math.random() - 0.5; }).forEach(function (c) { var k = key(c.x, c.y); if (!used[k]) { used[k] = 1; spots.push(c); } });
+    for (ring = 1; ring <= 5 && spots.length < total; ring++) aroundHive(d, ring).forEach(function (c) { var k = key(c.x, c.y); if (!used[k]) { used[k] = 1; spots.push(c); } });
+    spots.slice(0, total).forEach(function (c, i) {
+      var it = { x: c.x, y: c.y, sx: sx, sy: sy, fly: 0.45 + i * 0.05, flyMax: 0.45 + i * 0.05 };
+      if (i < nN) { it.kind = 'nectar'; it.color = name; if (name === 'blue') it.ttl = 9; }
+      d.extra.push(it);
+    });
+    fx.burst(sx, sy, name === 'red' ? '#ff4b4b' : '#4b9bff', 34, 280);
+    var label = (nP ? '+' + nP + ' POLLEN' : '') + (nN ? '  +' + nN + ' ' + name.toUpperCase() + ' NECTAR' : '');
+    if (label) fx.pop(sx, HR.y + HR.h + 20, label.trim(), '#ffe066');
+    h.nectar = 0; h.pollenIn = 0; h.nectarIn = 0;
+  }
+  function tipStep(g, d, h, name, dt) {
+    if (!h.tipping) return;
+    h.tipT += dt / 1.1;
+    h.tip = h.from + (h.from ? -1 : 1) * backOut(h.tipT);
+    if (h.tipT >= 0 && !h.slammed) {
+      h.slammed = true; d.crash = performance.now();
+      LEGS.forEach(function (l) { fx.burst(cx(l[0]), cy(l[1]) + T * 0.4, '#c9b48a', 12, 120); });
+    }
+    if (h.tipT >= 0.45 && !h.spilled) { h.spilled = true; spill(d, h, name); }
+    if (h.tipT >= 1) {
+      h.tipping = false; h.tip = h.from ? 0 : 1; h.n = 0;
+      if (name === 'red') h.nectar = 3;
+      else { h.tipped = true; if (d.rival && d.rival.state !== 'shoot' && d.rival.state !== 'exit') d.rival.state = 'leave'; }
+    }
+  }
   function updateHive(g, d, dt) {
     for (var i = d.shots.length - 1; i >= 0; i--) {
       var s = d.shots[i]; s.p += dt / 0.6;
-      if (s.p >= 1 && s.team === 'red') {
-        d.shots.splice(i, 1); d.red.n += s.w || 1;
-        fx.burst(s.x1, s.y1, '#ff4b4b', 10, 110); d.hive.wobble = Math.max(d.hive.wobble || 0, 0.3);
-        if (d.red.n >= TIP_AT - 0.01 && !d.red.tipping) {
-          d.red.tipping = true; d.red.tipT = 0; d.red.from = d.red.tip; d.red.tips++; d.hive.wobble = 1.2; d.crash = performance.now();
-          g.setScore(g.score + TIP_POINTS);
-          fx.pop(HR.x + HR.w * 0.26, HR.y - 10, 'RED HIVE TIPPED! +' + TIP_POINTS, '#ff4b4b');
-          var tier = RP_TIPS.indexOf(d.red.tips);
-          if (tier >= 0) {
-            d.rp++; d.rpFlash = 1.6;
-            fx.pop(HR.x + HR.w / 2, HR.y + HR.h + 24, 'POLLINATOR ' + (tier + 1) + ' RP!', '#ffe066');
-          }
-        }
-        continue;
-      }
-      if (s.p >= 1) {
-        d.shots.splice(i, 1); d.hive.blue++;
-        fx.burst(s.x1, s.y1, '#4b9bff', 10, 110);
-        d.hive.wobble = 0.35;
-        if (d.hive.blue >= TIP_AT && !d.hive.tipping) {
-          d.hive.tipping = true; d.hive.spilled = false; d.hive.tipT = 0; d.hive.from = d.hive.tip; d.hive.wobble = 1.2; d.crash = performance.now();
-          fx.pop(HR.x + HR.w / 2, HR.y - 10, 'HIVE TIPPED!', '#4b9bff');
-          LEGS.forEach(function (l) { fx.burst(cx(l[0]), cy(l[1]) + T * 0.4, '#c9b48a', 12, 120); });
-        }
-      }
+      if (s.p < 1) continue;
+      d.shots.splice(i, 1);
+      var name = s.team === 'red' ? 'red' : 'blue', h = name === 'red' ? d.red : d.hive, w = s.w || 1;
+      if (name === 'red') h.pending = Math.max(0, h.pending - w);
+      if (h.tipping) continue;
+      h.n += w; if (s.kind === 'nectar') h.nectarIn++; else h.pollenIn++;
+      fx.burst(s.x1, s.y1, name === 'red' ? '#ff4b4b' : '#4b9bff', 10, 110);
+      d.hive.wobble = Math.max(d.hive.wobble || 0, 0.25 + 0.1 * h.n);
+      if (h.n >= TIP_AT - 0.01) startTip(g, d, h, name);
     }
-    if (d.red.tipping) {
-      d.red.tipT += dt / 0.9;
-      d.red.tip = d.red.from + (d.red.from ? -1 : 1) * ease(d.red.tipT);
-      if (d.red.tipT >= 1) { d.red.tipping = false; d.red.tip = d.red.from ? 0 : 1; d.red.n = 0; }
-    }
+    tipStep(g, d, d.red, 'red', dt);
+    tipStep(g, d, d.hive, 'blue', dt);
     d.rpFlash = Math.max(0, (d.rpFlash || 0) - dt);
-    if (d.hive.tipping) {
-      d.hive.tipT += dt / 0.9;
-      d.hive.tip = d.hive.from + (d.hive.from ? -1 : 1) * ease(d.hive.tipT);
-      // Halfway over, everything inside falls out: seven POLLEN and the three NECTAR
-      if (d.hive.tipT >= 0.5 && !d.hive.spilled) {
-        d.hive.spilled = true; d.hive.nectar = 0;
-        var spots = [];
-        for (var ring = 1; ring <= 4 && spots.length < SPILL + NECTAR_SPILL; ring++) spots = spots.concat(aroundHive(d, ring).sort(function () { return Math.random() - 0.5; }));
-        var used = {};
-        spots.filter(function (s) { var k = key(s.x, s.y); if (used[k]) return false; used[k] = 1; return true; }).slice(0, SPILL + NECTAR_SPILL).forEach(function (s, i) {
-          var it = { x: s.x, y: s.y, fly: 0.5 + i * 0.06, flyMax: 0.5 + i * 0.06 };
-          if (i % 3 === 1 && i < NECTAR_SPILL * 3) { it.kind = 'nectar'; it.fly += 0.15; it.flyMax += 0.15; }
-          d.extra.push(it);
-        });
-        fx.burst(HR.x + HR.w * 0.74, HR.y + HR.h * 0.5, '#4b9bff', 30, 260);
-        fx.pop(HR.x + HR.w / 2, HR.y + HR.h + 20, '+7 POLLEN  +3 NECTAR', '#ffe066');
-      }
-      if (d.hive.tipT >= 1) {
-        d.hive.tipping = false; d.hive.tip = d.hive.from ? 0 : 1; d.hive.blue = 0; d.hive.tipped = true;
-        if (d.rival && d.rival.state !== 'shoot' && d.rival.state !== 'exit') d.rival.state = 'leave';
-      }
-    }
     d.hive.wobble = Math.max(0, (d.hive.wobble || 0) - dt);
-    if (d.hive.tipping && Math.random() < dt * 30) fx.burst(HR.x + HR.w * (0.55 + Math.random() * 0.4), HR.y + HR.h * Math.random(), '#4b9bff', 2, 90);
-    d.extra.forEach(function (p) { if (p.fly) { p.fly = Math.max(0, p.fly - dt); } });
+    [['red', d.red], ['blue', d.hive]].forEach(function (e) { if (e[1].tipping && e[1].tipT > 0 && Math.random() < dt * 30) fx.burst(HR.x + HR.w * (SIDE_X[e[0]] + (Math.random() - 0.5) * 0.3), HR.y + HR.h * Math.random(), e[0] === 'red' ? '#ff4b4b' : '#4b9bff', 2, 90); });
+    d.extra.forEach(function (p) { if (p.fly) p.fly = Math.max(0, p.fly - dt); if (p.ttl != null) p.ttl -= dt; });
+    d.extra = d.extra.filter(function (p) { return p.ttl == null || p.ttl > 0; });
   }
 
   function background(g) {
@@ -205,14 +209,14 @@
 
   Arcade.game({
     key: 'pollen-run', width: W, height: H,
-    title: 'Pollen Run', intro: 'Drive The Phoenix around the BIOBUZZ field and collect pollen. Every ball you pick up trails behind the robot. Drive under the red side of the hive to launch your trail into it. Eight pollen tip it for +20 (nectar is heavier, so it counts for more). Four tips earns a Pollinator ranking point and seven earns a second. Watch the striped corner legs, and stay out of the blue team\'s way when they come in to shoot. Hit the wall, a leg, their robot or your own trail and the match is over.',
+    title: 'Pollen Run', intro: 'Drive The Phoenix around the BIOBUZZ field and collect pollen. Every ball you pick up trails behind the robot. Drive under the red side of the hive to launch your trail into it. Seven pollen tip it for +20 (nectar is heavier, so it counts for more), and everything inside spills back out, plus three red nectar. Only red nectar is yours to take. Four tips earns a Pollinator ranking point and seven earns a second. Watch the striped corner legs, and stay out of the blue team\'s way when they come in to shoot. Hit the wall, a leg, their robot or your own trail and the match is over.',
     start: function (g) {
-      var body = [{ x: 4, y: 14 }, { x: 3, y: 14 }, { x: 2, y: 14 }];
+      var body = [{ x: 4, y: 14 }];   // just the robot: the trail only grows from what you collect
       g.data = {
         body: body, prev: body.map(function (c) { return { x: c.x, y: c.y }; }), dir: 'right', prevDir: 'right', queue: [], step: 0, speed: 7,
         nectar: null, nectarT: 0, eaten: 0, flash: 0, roll: 0, ghost: null, crash: 0,
-        extra: [], rival: null, nextRival: RIVAL_FIRST, shots: [], hive: { blue: 0, tip: 0, tipping: false, tipped: false, nectar: 3 },
-        red: { n: 0, tip: 0, tipping: false, tipT: 0, from: 0, tips: 0 }, rp: 0, rpFlash: 0, carried: 0, load: []
+        extra: [], rival: null, nextRival: RIVAL_FIRST, shots: [], hive: { n: 0, tip: 0, tipping: false, tipped: false, nectar: 3, pollenIn: 0, nectarIn: 0 },
+        red: { n: 0, pending: 0, tip: 0, tipping: false, tipT: 0, from: 0, tips: 0, nectar: 3, pollenIn: 0, nectarIn: 0 }, rp: 0, rpFlash: 0, trail: []
       };
       g.data.pollen = free(g.data);
       fx.clear();
@@ -225,7 +229,7 @@
         var h0 = d.body[0], clear = Math.abs(h0.x - ENTRY.x) + Math.abs(h0.y - ENTRY.y) > 4 && !d.body.some(function (c) { return same(c, ENTRY); });
         if (clear) {
           d.rival = { cell: { x: ENTRY.x, y: ENTRY.y }, prev: { x: N + 1, y: ENTRY.y }, step: 0, speed: 4.2 + Math.min(2.5, d.eaten * 0.04), faceV: [-1, 0], state: 'collect', carry: 0, num: Arcade.pick(TEAMS), moving: true };
-          d.hive.tipped = false; d.hive.nectar = 3;
+          d.hive.tipped = false; d.hive.nectar = 3; d.hive.n = 0; d.hive.pollenIn = 0; d.hive.nectarIn = 0;
           fx.pop(cx(ENTRY.x) - 40, cy(ENTRY.y) - 30, 'TEAM ' + d.rival.num + ' ENTERED!', '#4b9bff');
         }
       }
@@ -246,31 +250,38 @@
         var grow = false;
         d.ghost = null;
         if (same(n, d.pollen)) {
-          grow = true; d.eaten++; d.carried++; d.load.push(1); g.setScore(g.score + 1);
+          grow = true; d.eaten++; d.trail.unshift('pollen'); g.setScore(g.score + 1);
           d.ghost = { x: n.x, y: n.y, kind: 'pollen' };
           d.pollen = free(d); d.speed = Math.min(14, d.speed + 0.22);
-          if (!d.nectar && d.eaten % 5 === 0) { var sp = aroundHive(d, 1); d.nectar = sp.length ? Arcade.pick(sp) : free(d); d.nectar.color = Math.random() < 0.5 ? 'red' : 'blue'; d.nectarT = 7; }
+          if (!d.nectar && d.eaten % 5 === 0) { var sp = aroundHive(d, 1); d.nectar = sp.length ? Arcade.pick(sp) : free(d); d.nectar.color = Math.random() < 0.7 ? 'red' : 'blue'; d.nectarT = 7; }
         }
         for (var e = d.extra.length - 1; e >= 0; e--) if (!d.extra[e].fly && same(d.extra[e], n)) {
-          var it = d.extra.splice(e, 1)[0]; grow = true; d.carried++; d.load.push(it.kind === 'nectar' ? NECTAR_W : 1);
-          if (it.kind === 'nectar') { g.setScore(g.score + 5); d.ghost = { x: n.x, y: n.y, kind: 'blue' }; d.flash = 0.35; }
+          if (d.extra[e].kind === 'nectar' && d.extra[e].color !== 'red') {
+            if (!d.extra[e].warned) { d.extra[e].warned = true; fx.pop(cx(n.x), cy(n.y) - 16, 'BLUE NECTAR: NOT YOURS', '#4b9bff'); }
+            continue;
+          }
+          var it = d.extra.splice(e, 1)[0]; grow = true; d.trail.unshift(it.kind === 'nectar' ? 'nectar' : 'pollen');
+          if (it.kind === 'nectar') { g.setScore(g.score + 5); d.ghost = { x: n.x, y: n.y, kind: 'red' }; d.flash = 0.35; }
           else { d.eaten++; g.setScore(g.score + 1); d.ghost = { x: n.x, y: n.y, kind: 'pollen' }; }
         }
-        if (d.nectar && same(n, d.nectar)) {
-          grow = true; d.carried++; d.load.push(NECTAR_W); g.setScore(g.score + 5); d.ghost = { x: n.x, y: n.y, kind: d.nectar.color }; d.nectar = null; d.flash = 0.35;
+        if (d.nectar && same(n, d.nectar) && d.nectar.color !== 'red') {
+          if (!d.nectar.warned) { d.nectar.warned = true; fx.pop(cx(n.x), cy(n.y) - 16, 'BLUE NECTAR: NOT YOURS', '#4b9bff'); }
+        } else if (d.nectar && same(n, d.nectar)) {
+          grow = true; d.trail.unshift('nectar'); g.setScore(g.score + 5); d.ghost = { x: n.x, y: n.y, kind: d.nectar.color }; d.nectar = null; d.flash = 0.35;
         }
         if (!grow) d.body.pop();
         d.prev = d.body.map(function (c, i) { return old[Math.min(i, old.length - 1)]; });
         d.prev[0] = old[0];
         // Under the red side of the HIVE: launch the trail you collected into the red CELL
-        var load = Math.min(d.carried, d.body.length - 3, 8);
-        if (underRed(n.x, n.y) && load > 0 && !d.red.tipping) {
-          for (var q = 0; q < load; q++) {
-            var tc = d.body.pop(); d.prev.pop();
-            d.shots.push({ team: 'red', w: d.load.shift() || 1, x0: cx(tc.x), y0: cy(tc.y), x1: HR.x + HR.w * 0.26, y1: HR.y + HR.h * 0.3, p: -q * 0.12 });
+        if (underRed(n.x, n.y) && d.trail.length && !d.red.tipping) {
+          var q = 0;
+          while (d.trail.length && d.red.n + d.red.pending < TIP_AT - 0.01) {
+            var kind = d.trail.pop(), w = kind === 'nectar' ? NECTAR_W : 1, tc = d.body.pop(); d.prev.pop();
+            d.red.pending += w;
+            d.shots.push({ team: 'red', kind: kind, w: w, x0: cx(tc.x), y0: cy(tc.y), x1: HR.x + HR.w * 0.26, y1: HR.y + HR.h * 0.3, p: -q * 0.12 });
+            q++;
           }
-          d.carried -= load;
-          fx.pop(cx(n.x), cy(n.y) - 16, 'LAUNCH x' + load, '#ff8a8a');
+          if (q) fx.pop(cx(n.x), cy(n.y) - 16, 'LAUNCH x' + q, '#ff8a8a');
         }
       }
       if (d.ghost && d.step > 0.55 && !d.ghost.done) {
@@ -286,7 +297,7 @@
       ctx.save();
       if (d.crash && now - d.crash < 350) { var k = 1 - (now - d.crash) / 350; ctx.translate((Math.random() - 0.5) * 12 * k, (Math.random() - 0.5) * 12 * k); }
       ctx.drawImage(bg, 0, 0, W, H);
-      var hive = d.hive || { blue: 0, tip: 0 };
+      var hive = d.hive || { n: 0, tip: 0 };
       function drawHive() {
         // See-through while any part of you is underneath, so you can still steer
         var under = d.body && d.body.some(function (c) { return inHive(c.x, c.y); });
@@ -295,7 +306,7 @@
         ctx.save();
         if (wob) { ctx.translate(HR.x + HR.w / 2, HR.y + HR.h); ctx.rotate(Math.sin(t * 38) * 0.012 * Math.min(1, wob)); ctx.translate(-(HR.x + HR.w / 2), -(HR.y + HR.h)); ctx.translate(Math.sin(t * 47) * sh, Math.cos(t * 41) * sh * 0.5); }
         ctx.globalAlpha = d.hiveAlpha;
-        Arcade.hive(ctx, HR.x, HR.y, HR.w, HR.h, t, { fill: { red: d.red ? Math.min(1, d.red.n / TIP_AT) : 0, blue: hive.blue / TIP_AT }, tip: { red: d.red ? d.red.tip : 0, blue: hive.tip }, nectar: { blue: hive.nectar == null ? 3 : hive.nectar } });
+        Arcade.hive(ctx, HR.x, HR.y, HR.w, HR.h, t, { pips: TIP_AT, fill: { red: d.red ? Math.min(1, d.red.n / TIP_AT) : 0, blue: Math.min(1, (hive.n || 0) / TIP_AT) }, tip: { red: d.red ? d.red.tip : 0, blue: hive.tip }, nectar: { red: d.red ? d.red.nectar : 3, blue: hive.nectar == null ? 3 : hive.nectar } });
         ctx.restore();
         // The legs: solid, with hazard stripes so you can see where not to drive
         LEGS.forEach(function (l) {
@@ -327,11 +338,11 @@
       d.extra.forEach(function (p, i) {
         var tx = cx(p.x), ty = cy(p.y);
         if (p.fly) {
-          var q = 1 - p.fly / p.flyMax, sx = HR.x + HR.w * 0.74, sy = HR.y + HR.h * 0.5;
+          var q = 1 - p.fly / p.flyMax, sx = p.sx || HR.x + HR.w * 0.74, sy = p.sy || HR.y + HR.h * 0.5;
           var x = sx + (tx - sx) * q, y = sy + (ty - sy) * q - Math.sin(Math.PI * q) * 70;
-          if (p.kind === 'nectar') Arcade.nectar(ctx, x, y, T * 0.5 * (1 + 0.5 * Math.sin(Math.PI * q)), 'blue', t * 6 + i);
+          if (p.kind === 'nectar') Arcade.nectar(ctx, x, y, T * 0.5 * (1 + 0.5 * Math.sin(Math.PI * q)), p.color || 'blue', t * 6 + i);
           else Arcade.pollen(ctx, x, y, T * 0.42 * (1 + 0.5 * Math.sin(Math.PI * q)), false, t * 6 + i);
-        } else if (p.kind === 'nectar') Arcade.nectar(ctx, tx, ty, T * 0.5 * (1 + 0.06 * Math.sin(t * 5 + i)), 'blue', t + i);
+        } else if (p.kind === 'nectar') { ctx.globalAlpha = p.ttl != null && p.ttl < 2 ? 0.35 + 0.65 * Math.abs(Math.sin(p.ttl * 9)) : p.color === 'red' ? 1 : 0.75; Arcade.nectar(ctx, tx, ty, T * 0.5 * (1 + 0.06 * Math.sin(t * 5 + i)), p.color || 'blue', t + i); ctx.globalAlpha = 1; }
         else Arcade.pollen(ctx, tx, ty, T * 0.42 * (1 + 0.05 * Math.sin(t * 5 + i)), true, t * 0.8 + i);
       });
       if (d.nectar) {
@@ -346,7 +357,9 @@
       }
       for (var i = d.body.length - 1; i >= 1; i--) {
         var a = d.prev[i] || d.body[i], b = d.body[i];
-        Arcade.pollen(ctx, cx(a.x) + (cx(b.x) - cx(a.x)) * f, cy(a.y) + (cy(b.y) - cy(a.y)) * f, T * 0.38, false, d.roll + i * 0.7);
+        var bx = cx(a.x) + (cx(b.x) - cx(a.x)) * f, by = cy(a.y) + (cy(b.y) - cy(a.y)) * f;
+        if ((d.trail || [])[i - 1] === 'nectar') Arcade.nectar(ctx, bx, by, T * 0.42, 'red', d.roll + i * 0.7);
+        else Arcade.pollen(ctx, bx, by, T * 0.38, false, d.roll + i * 0.7);
       }
       // Rival robot
       var r = d.rival;
@@ -367,7 +380,8 @@
       (d.shots || []).forEach(function (s) {
         if (s.p < 0) return;
         var x = s.x0 + (s.x1 - s.x0) * s.p, y = s.y0 + (s.y1 - s.y0) * s.p - Math.sin(Math.PI * s.p) * 60;
-        Arcade.pollen(ctx, x, y, T * 0.36 * (1 + 0.6 * Math.sin(Math.PI * s.p)), false, s.p * 12);
+        if (s.kind === 'nectar') Arcade.nectar(ctx, x, y, T * 0.4 * (1 + 0.6 * Math.sin(Math.PI * s.p)), 'red', s.p * 12);
+        else Arcade.pollen(ctx, x, y, T * 0.36 * (1 + 0.6 * Math.sin(Math.PI * s.p)), false, s.p * 12);
       });
       ctx.restore();
       // Pollinator ranking point tracker in the red ALLIANCE AREA
