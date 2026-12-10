@@ -469,7 +469,9 @@
         var hold = function () { d.prev = d.body.map(function (c) { return { x: c.x, y: c.y }; }); d.step = 0; };
         if (d.stopped) { hold(); break; }
         var hitBot = d.bots.some(function (b) { return same(n, b.cell) || (b.moving && same(n, b.prev)) || b.trail.some(function (c) { return same(n, c); }); });
-        if (!inField(n.x, n.y) || inLeg(n.x, n.y) || hitBot) {
+        // Your own trailing balls are solid too (the last one moves out of the way as you drive)
+        var hitSelf = d.body.slice(1, d.body.length - 1).some(function (c) { return same(n, c); });
+        if (!inField(n.x, n.y) || inLeg(n.x, n.y) || hitBot || hitSelf) {
           d.bump = performance.now(); fx.burst(cx(h.x) + v[0] * T * 0.5, cy(h.y) + v[1] * T * 0.5, '#ffb020', 8, 120);
           if (d.phase === 'teleop') d.stopped = true;
           hold(); continue;
