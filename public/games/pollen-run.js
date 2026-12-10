@@ -1,7 +1,7 @@
 // Pollen Run: a 2v2 BIOBUZZ match. You drive The Phoenix with an AI red partner against two AI blue robots,
 // scored with the real point values from the 2026-27 Competition Manual (Table 10-2).
 // - Program AUTO: 60 moves, one every 0.5 s for all robots, then 2:00 of TELEOP. Robots start touching the wall on their own side
-//   with 4 pre-loaded POLLEN (G304). Nobody can carry more than 4 (G407). 40 POLLEN total (10.3.1).
+//   with 4 pre-loaded POLLEN (G304). You can carry as many as you like; the AI robots stick to 4 (G407). 40 POLLEN total (10.3.1).
 // - Drive under the red side of the HIVE to LAUNCH. It tips at the weight of 8 POLLEN (5 NECTAR or 3 + 3 also
 //   work) for 20, and everything inside rolls out, including the 3 NECTAR it starts with.
 // - Your human player has 5 red NECTAR. Each red tip lets them add one through the LOADING ZONE, and with 1:00
@@ -34,7 +34,7 @@
     { px: FX - WALL * 0.2, py: FY + 4 * u, cells: [{ x: 0, y: 11 }, { x: 0, y: 12 }] }
   ];
   var PANEL_Y = FY + N * T - 168;
-  var BTN = { undo: { x: W / 2 - 130, y: PANEL_Y + 76, w: 110, h: 32 }, run: { x: W / 2 + 20, y: PANEL_Y + 76, w: 110, h: 32 }, nectar: { x: 6, y: FY + 148, w: SIDE - 12, h: 52 } };
+  var BTN = { undo: { x: W / 2 - 130, y: PANEL_Y + 76, w: 110, h: 32 }, run: { x: W / 2 + 20, y: PANEL_Y + 76, w: 110, h: 32 }, nectar: { x: 4, y: FY + 146, w: SIDE - 8, h: 74 } };
   var fx = Arcade.fx(), bg = null;
 
   // The HIVE's legs: solid cells at its four corners. Everything else under the HIVE is open.
@@ -146,6 +146,7 @@
   }
   // One NECTAR from the ALLIANCE AREA enters the field near that alliance's wall
   // The human player enters NECTAR through the LOADING ZONE (G427): one per tip, or all of it with 1:00 left (G426)
+  function nectarReady(d, team) { return !canEnter(d, team) ? 0 : lastMin(d) ? d.bank[team] : Math.min(d.bank[team], hiveOf(d, team).tips - d.entered[team]); }
   function canEnter(d, team) { return d.bank[team] > 0 && d.phase !== 'program' && (lastMin(d) || d.entered[team] < hiveOf(d, team).tips); }
   function enterNectar(d, team) {
     if (!canEnter(d, team)) return false;
@@ -403,7 +404,7 @@
 
   var GAME = Arcade.game({
     key: 'pollen-run', width: W, height: H,
-    title: 'Pollen Run', intro: 'A 2v2 BIOBUZZ match with the real point values. You and an AI partner take on two blue robots. Program your auto: 60 moves, one every half second. Then drive for two minutes. You can hold 4 balls, like the real rule. Pull pollen out of the flowers, launch into the red side of the hive, and 8 pollen tip it for 20. Each tip lets your human player add a red nectar. Fill the flowers in the last minute, where the top nectar owns the flower, then park in the red zone.',
+    title: 'Pollen Run', intro: 'A 2v2 BIOBUZZ match with the real point values. You and an AI partner take on two blue robots. Program your auto: 60 moves, one every half second. Then drive for two minutes. Carry as many balls as you want. Pull pollen out of the flowers, launch into the red side of the hive, and 8 pollen tip it for 20. Each tip unlocks a red nectar: press N to have your human player drop it in. Fill the flowers in the last minute, where the top nectar owns the flower, then park in the red zone.',
     start: function (g) {
       // The Phoenix starts against the red wall with its 4 pre-loaded POLLEN
       var body = [{ x: START.x, y: START.y }, { x: 0, y: 8 }, { x: 0, y: 9 }, { x: 0, y: 10 }, { x: 1, y: 10 }];
@@ -460,7 +461,7 @@
         if (!d.left) { d.left = true; if (d.phase === 'auto') fx.pop(cx(h.x), cy(h.y) - 20, 'LEAVE +' + addPts(g, d, 'red', LEAVE), '#ff8a8a'); }
         var old = d.body.map(function (c) { return { x: c.x, y: c.y }; });
         d.body.unshift(n);
-        var grow = false, full = d.trail.length >= CAP;   // G407: no more than 4 at a time
+        var grow = false, full = false;   // your robot can carry as many as you like
         d.ghost = null;
         var take = function (kind) { grow = true; d.trail.unshift(kind); d.ghost = { x: n.x, y: n.y, kind: kind }; };
         var fi = flowerAt(n.x, n.y), loose = false;
@@ -646,10 +647,17 @@
       ctx.fillStyle = 'rgba(0,0,0,.45)'; Arcade.rr(ctx, px, py + 90, pw, 40, 8); ctx.fill();
       var can = d.bank && canEnter(d, 'red'), NB = BTN.nectar;
       ctx.fillStyle = can ? 'rgba(255,75,75,' + (0.55 + 0.25 * Math.sin(t * 6)) + ')' : 'rgba(255,255,255,.08)'; Arcade.rr(ctx, NB.x, NB.y, NB.w, NB.h, 8); ctx.fill();
+      if (can) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; Arcade.rr(ctx, NB.x, NB.y, NB.w, NB.h, 8); ctx.stroke(); }
       ctx.fillStyle = can ? '#fff' : 'rgba(255,255,255,.4)'; ctx.font = '700 10px "Space Grotesk", Inter, sans-serif';
-      ctx.fillText('+ NECTAR', NB.x + NB.w / 2, NB.y + 14); ctx.font = '600 9px Inter, sans-serif';
-      ctx.fillText(can ? 'click or N' : (d.bank && d.bank.red ? 'tip to unlock' : 'all used'), NB.x + NB.w / 2, NB.y + 30);
-      if (d.bank && d.bank.red && !lastMin(d)) ctx.fillText('1:00 = all', NB.x + NB.w / 2, NB.y + 43);
+      ctx.fillText('+ NECTAR', NB.x + NB.w / 2, NB.y + 13);
+      if (can) {
+        ctx.font = '800 22px "Space Grotesk", Inter, sans-serif'; ctx.fillText('N', NB.x + NB.w / 2, NB.y + 36);
+        ctx.font = '600 9px Inter, sans-serif'; ctx.fillText('press or', NB.x + NB.w / 2, NB.y + 54); ctx.fillText('click', NB.x + NB.w / 2, NB.y + 65);
+      } else {
+        ctx.font = '600 9px Inter, sans-serif';
+        if (d.bank && d.bank.red) { ctx.fillText('tip the hive', NB.x + NB.w / 2, NB.y + 32); ctx.fillText('to unlock', NB.x + NB.w / 2, NB.y + 44); if (!lastMin(d)) ctx.fillText('(all at 1:00)', NB.x + NB.w / 2, NB.y + 60); }
+        else ctx.fillText('all used', NB.x + NB.w / 2, NB.y + 36);
+      }
       ctx.fillStyle = '#ffb4b4'; ctx.font = '700 9px "Space Grotesk", Inter, sans-serif'; ctx.fillText('NECTAR', px + pw / 2, py + 101);
       for (var bi = 0; bi < BANK; bi++) { if (bi < d.bank.red) Arcade.nectar(ctx, px + 8 + bi * 9, py + 118, 4, 'red'); else { ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.beginPath(); ctx.arc(px + 8 + bi * 9, py + 118, 3, 0, Math.PI * 2); ctx.fill(); } }
       // Match scoreboard
@@ -672,6 +680,21 @@
         button(ctx, BTN.undo, 'UNDO', false); button(ctx, BTN.run, 'RUN AUTO', true);
       }
       if (d.phase === 'teleop' && d.stopped && d.clock > TELEOP - 3) { ctx.fillStyle = '#fff'; ctx.font = '700 13px "Space Grotesk", Inter, sans-serif'; ctx.fillText('Your robot now. Press an arrow key to drive.', W / 2, FY + 52); }
+      // Human player prompt: impossible to miss when a NECTAR can be dropped in
+      var ready = d.bank && d.phase !== 'program' ? nectarReady(d, 'red') : 0;
+      if (ready && g.running) {
+        var bw = 470, bx = W / 2 - bw / 2, by = FY + N * T - 46, pulse = 0.75 + 0.25 * Math.sin(t * 7);
+        ctx.fillStyle = 'rgba(120,10,20,' + (0.85 * pulse) + ')'; Arcade.rr(ctx, bx, by, bw, 34, 17); ctx.fill();
+        ctx.strokeStyle = '#ff4b4b'; ctx.lineWidth = 2; Arcade.rr(ctx, bx, by, bw, 34, 17); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = '700 13px "Space Grotesk", Inter, sans-serif';
+        ctx.fillText('HUMAN PLAYER: press N (or click + NECTAR) to drop ' + (ready === 1 ? 'a red nectar' : ready + ' red nectar'), W / 2, by + 18);
+        // arrow to the button and a glow where it will land
+        var ax = NB.x + NB.w + 6 + Math.sin(t * 7) * 4, ay = NB.y + NB.h / 2;
+        ctx.fillStyle = '#ff4b4b'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + 12, ay - 8); ctx.lineTo(ax + 12, ay + 8); ctx.fill();
+        LZ.red.forEach(function (z) { ctx.fillStyle = 'rgba(255,75,75,' + (0.15 + 0.15 * Math.sin(t * 7)) + ')'; ctx.fillRect(FX + z.x * T + 2, FY + z.y * T + 2, T - 4, T - 4); });
+        if (!d.readyShown || d.readyShown < ready) fx.pop(W / 2, FY + N * T - 70, 'NECTAR UNLOCKED! PRESS N', '#ff8a8a');
+      }
+      d.readyShown = ready;
       if (d.flash) { ctx.fillStyle = 'rgba(255,255,255,' + d.flash * 0.35 + ')'; ctx.fillRect(0, 0, W, H); }
       fx.draw(ctx);
     },

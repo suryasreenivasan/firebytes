@@ -117,5 +117,12 @@
   "title": "Pollen Run robots play smarter at the end",
   "text": "The robots in Pollen Run don't drive in circles at the end of the match anymore. They put pollen into flowers they own, grab their nectar and park on time. They also pull pollen out of the flowers at the start instead of only grabbing what's on the floor.\n\nEveryone can hold 4 balls now, like the real rule, and there are 40 pollen on the field just like the manual. Auto is 60 moves, one every half second.",
   "link": "https://firebytes32734.com/games/pollen-run"
+ },
+ {
+  "id": "2026-12-10-pollen-run-nectar-prompt",
+  "date": "2026-12-10",
+  "title": "Pollen Run: carry everything, and a clear nectar prompt",
+  "text": "Your robot can carry as many balls as you want again (the AI robots still stick to 4). When a hive tip unlocks a nectar, a red banner now pops up telling you to press N, the + Nectar button turns into a big flashing N, and the loading zone lights up where it'll drop.",
+  "link": "https://firebytes32734.com/games/pollen-run"
  }
 ]
