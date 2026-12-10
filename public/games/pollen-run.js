@@ -1,11 +1,13 @@
-// Pollen Run: a BIOBUZZ match for The Phoenix (red alliance) against a blue robot that is always on the field.
-// Before the match you program an autonomous path. AUTO runs it (points count double), then TELEOP is a
-// 2:00 clock where you drive. Every ball you carry trails behind you. Drive under the RED side of the HIVE to
-// launch your trail into the red CELL. It tips at the weight of 8 POLLEN (NECTAR weighs about 1.67x as much, so
-// 5 NECTAR or 3 + 3 also tip it) for +20, and everything inside, including the 3 NECTAR it starts with, rolls
-// out across the field. Put red NECTAR on a FLOWER: the first NECTAR scores +5, the top NECTAR owns the FLOWER
-// (+10 at the end of the match) and it knocks the FLOWER's POLLEN out. Picking up blue NECTAR is a foul (+5 blue).
-// 4 tips earns the first POLLINATOR ranking point and 7 tips the second (Competition Manual, Table 10-2).
+// Pollen Run: a BIOBUZZ match for The Phoenix (red) against a blue robot, scored with the real point values from
+// the 2026-27 Competition Manual (Table 10-2). Program AUTO (30 s max), then 2:00 of TELEOP.
+// - Robots start in their LOADING ZONE with 4 pre-loaded POLLEN and can hold 4 at a time (G407).
+// - Drive under the red side of the HIVE to LAUNCH. It tips at the weight of 8 POLLEN (5 NECTAR or 3 + 3 also
+//   work): +20, everything inside (including the 3 NECTAR it starts with) rolls out, and 1 of the 5 red NECTAR
+//   in the ALLIANCE AREA enters the field. With 1:00 left, all remaining NECTAR enters.
+// - FLOWERS start with 4 POLLEN you can take out. In the last minute (G410) you fill them: bottom-most NECTAR
+//   earns that alliance 5, the top-most NECTAR owns the FLOWER for 2 per POLLEN/NECTAR inside.
+// - End of match: 2 per ball left in your up-facing CELL, 1 per ball in your GARDEN, 5 for PARK in the
+//   LOADING ZONE. LEAVE is 3 and AUTO PARK 5. Controlling blue NECTAR (G408) draws a warning, then fouls.
 (function () {
   var N = 18, T = 34, WALL = 14, SIDE = 64;          // 18x18 grid = 6x6 field tiles, 3 cells per tile
   var FX = SIDE + WALL, FY = WALL;                     // top-left corner of the field
@@ -15,9 +17,12 @@
   var DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   var STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   var TEAMS = ['1107', '4466', '9779', '16236', '23014', '11115', '7477', '18438'];
-  var TIP_AT = 8, TIP_POINTS = 20, RP_TIPS = [4, 7], NECTAR_W = 5 / 3, CAP = 10;
-  var AUTO_MAX = 30, TELEOP = 120, PLAN_MAX = 40, SPEED = 7.5, FOUL = 5, FIRST_NECTAR = 5, OWN_FLOWER = 10;
-  var START = { x: 4, y: 14 };
+  var TIP_AT = 8, TIP_POINTS = 20, RP_TIPS = [4, 7], NECTAR_W = 5 / 3, CAP = 4;
+  var AUTO_MAX = 30, TELEOP = 120, PLAN_MAX = 40, SPEED = 7.5, FOUL = 5, BOTTOM_NECTAR = 5, FLOWER_BALL = 2, CELL_BALL = 2, LEAVE = 3, PARK = 5, BANK = 5, FLOWER_CAP = 8;
+  var START = { x: 0, y: 4 };
+  var LZ = { red: [{ x: 0, y: 3 }, { x: 0, y: 4 }, { x: 0, y: 5 }], blue: [{ x: 17, y: 12 }, { x: 17, y: 13 }, { x: 17, y: 14 }] };
+  function inLZ(team, c) { return LZ[team].some(function (z) { return same(z, c); }); }
+  function inGarden(team, x, y) { return team === 'red' ? x <= 2 && y >= 15 : x >= 15 && y <= 2; }
   var u = T * 3;
   // FLOWERs on the field walls, and the two cells in front of each one where a robot can reach it
   var FLOWERS = [
@@ -26,7 +31,8 @@
     { px: FX + 4 * u, py: FY + N * T + WALL * 0.2, cells: [{ x: 11, y: 17 }, { x: 12, y: 17 }] },
     { px: FX - WALL * 0.2, py: FY + 4 * u, cells: [{ x: 0, y: 11 }, { x: 0, y: 12 }] }
   ];
-  var BTN = { undo: { x: W / 2 - 130, y: FY + 118, w: 110, h: 32 }, run: { x: W / 2 + 20, y: FY + 118, w: 110, h: 32 } };
+  var PANEL_Y = FY + N * T - 168;
+  var BTN = { undo: { x: W / 2 - 130, y: PANEL_Y + 76, w: 110, h: 32 }, run: { x: W / 2 + 20, y: PANEL_Y + 76, w: 110, h: 32 } };
   var fx = Arcade.fx(), bg = null;
 
   // The HIVE's legs: solid cells at its four corners. Everything else under the HIVE is open.
@@ -88,8 +94,8 @@
   function lerpAngle(a, b, t) { var d = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI; return a + d * t; }
   function ease(t) { return t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t); }
   function clock(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  function lastMin(d) { return d.phase === 'teleop' && d.clock <= 60; }
   function addPts(g, d, team, n) {
-    if (d.phase === 'auto') n *= 2;
     if (team === 'red') g.setScore(g.score + n); else d.blue += n;
     return n;
   }
@@ -108,31 +114,60 @@
     fx.pop(W / 2, FY + 60, 'AUTO!', '#ffe066');
   }
   function startTeleop(g, d) {
+    if (inLZ('red', d.body[0])) fx.pop(cx(d.body[0].x) + 30, cy(d.body[0].y) - 20, 'AUTO PARK +' + addPts(g, d, 'red', PARK), '#ff8a8a');
+    if (inLZ('blue', d.rival.cell)) addPts(g, d, 'blue', PARK);
     d.phase = 'teleop'; d.clock = TELEOP; d.stopped = true; d.queue = []; d.plan = [];
     fx.pop(W / 2, FY + 60, 'TELEOP  2:00', '#ffe066');
   }
   function finish(g, d) {
-    var own = { red: 0, blue: 0 };
-    d.flowers.forEach(function (f, i) { if (f.owner) { own[f.owner]++; addPts(g, d, f.owner, OWN_FLOWER); fx.pop(FLOWERS[i].px, FLOWERS[i].py + 20, '+' + OWN_FLOWER, f.owner === 'red' ? '#ff4b4b' : '#4b9bff'); } });
+    var got = { red: {}, blue: {} };
+    function add(team, what, n, x, y) { if (!n) return; addPts(g, d, team, n); got[team][what] = (got[team][what] || 0) + n; if (x != null) fx.pop(x, y, '+' + n, team === 'red' ? '#ff4b4b' : '#4b9bff'); }
+    // FLOWERS: bottom-most NECTAR bonus and ownership
+    d.flowers.forEach(function (f, i) {
+      var F = FLOWERS[i], nect = f.stack.filter(function (k) { return k !== 'pollen'; });
+      if (!nect.length) return;
+      add(nect[0], 'flowers', BOTTOM_NECTAR, F.px, F.py + 20);
+      add(nect[nect.length - 1], 'flowers', FLOWER_BALL * f.stack.length, F.px, F.py + 38);
+    });
+    // Balls left in each up-facing CELL
+    add('red', 'cell', CELL_BALL * (d.red.contents.length + d.red.nectar), HR.x + HR.w * 0.26, HR.y + HR.h + 20);
+    add('blue', 'cell', CELL_BALL * (d.hive.contents.length + d.hive.nectar), HR.x + HR.w * 0.74, HR.y + HR.h + 20);
+    // GARDENS: 1 per ball resting in it, whoever put it there
+    d.extra.forEach(function (p) { if (inGarden('red', p.x, p.y)) add('red', 'garden', 1); else if (inGarden('blue', p.x, p.y)) add('blue', 'garden', 1); });
+    // PARK
+    if (inLZ('red', d.body[0])) add('red', 'park', PARK, cx(d.body[0].x), cy(d.body[0].y) - 20);
+    if (inLZ('blue', d.rival.cell)) add('blue', 'park', PARK);
     var res = g.score > d.blue ? 'win' : g.score < d.blue ? 'loss' : 'tie', rp = (res === 'win' ? 3 : res === 'tie' ? 1 : 0) + d.rp;
     var title = res === 'win' ? 'Red wins!' : res === 'loss' ? 'Blue wins' : 'It\'s a tie';
-    g.end(title, 'Red ' + g.score + ', blue ' + d.blue + '. You tipped the red hive ' + d.red.tips + (d.red.tips === 1 ? ' time' : ' times') + ', owned ' + own.red + (own.red === 1 ? ' flower' : ' flowers') + ' at the buzzer and earned ' + rp + ' ranking ' + (rp === 1 ? 'point.' : 'points.'));
+    var r = got.red, parts = [];
+    if (r.flowers) parts.push(r.flowers + ' from flowers'); if (r.cell) parts.push(r.cell + ' left in your cell'); if (r.garden) parts.push(r.garden + ' in your garden'); if (r.park) parts.push(r.park + ' for parking');
+    g.end(title, 'Red ' + g.score + ', blue ' + d.blue + '. You tipped the red hive ' + d.red.tips + (d.red.tips === 1 ? ' time' : ' times') + (parts.length ? ', and the buzzer added ' + parts.join(', ') : '') + '. ' + rp + ' ranking ' + (rp === 1 ? 'point' : 'points') + ' earned.');
+  }
+  // One NECTAR from the ALLIANCE AREA enters the field near that alliance's wall
+  function enterNectar(d, team, n) {
+    var list = []; while (n-- > 0 && d.bank[team] > 0) { d.bank[team]--; list.push({ kind: 'nectar', color: team }); }
+    if (!list.length) return;
+    if (team === 'red') scatter(d, list, FX - 10, cy(9), { x: 1, y: 9, r: 4 });
+    else scatter(d, list, FX + N * T + 10, cy(8), { x: 16, y: 8, r: 4 });
   }
 
   // ---------- FLOWERs ----------
-  function placeNectar(g, d, i, team) {
+  // In the last minute: put a ball in the top of the FLOWER (NECTAR decides who owns it)
+  function placeInFlower(d, i, team, kind) {
     var f = d.flowers[i], F = FLOWERS[i], col = team === 'red' ? '#ff4b4b' : '#4b9bff';
-    var first = !f.stack.length, stole = f.owner && f.owner !== team;
-    f.stack.push(team); f.owner = team; f.cool = 1.2;
-    fx.burst(F.px, F.py, col, 18, 160);
-    if (first) fx.pop(F.px, F.py + 24, 'FIRST NECTAR +' + addPts(g, d, team, FIRST_NECTAR), col);
-    else fx.pop(F.px, F.py + 24, stole ? 'FLOWER STOLEN!' : 'FLOWER HELD', col);
-    if (f.pollen) {   // the NECTAR knocks the FLOWER's POLLEN out onto the field
-      f.pollen = false; f.regrow = 18;
-      var c = F.cells[0];
-      scatter(d, [{ kind: 'pollen' }], F.px, F.py, { x: c.x, y: c.y, r: 4 });
-      fx.pop(F.px, F.py + 40, 'POLLEN OUT!', '#ffe066');
-    }
+    var before = owner(f);
+    f.stack.push(kind); f.cool = 0.5;
+    fx.burst(F.px, F.py, kind === 'pollen' ? '#ffd83a' : col, 16, 150);
+    var now = owner(f);
+    if (kind !== 'pollen') fx.pop(F.px, F.py + 24, before && before !== now ? 'FLOWER STOLEN!' : now === team ? 'YOU OWN IT' : 'NECTAR IN', col);
+    else fx.pop(F.px, F.py + 24, 'POLLEN IN', '#ffe066');
+  }
+  function owner(f) { for (var i = f.stack.length - 1; i >= 0; i--) if (f.stack[i] !== 'pollen') return f.stack[i]; return null; }
+  function takeFromFlower(d, i) {
+    var f = d.flowers[i];
+    if (!f.stack.length || f.stack[f.stack.length - 1] !== 'pollen') return false;
+    f.stack.pop(); f.cool = 0.5; fx.burst(FLOWERS[i].px, FLOWERS[i].py, '#ffd83a', 10, 120);
+    return true;
   }
 
   // ---------- Blue robot ----------
@@ -164,18 +199,23 @@
     return null;
   }
   function shootSpot(x, y) { return x === HIVE.x1 + 1 && y >= HIVE.y0 + 1 && y <= HIVE.y1 - 1; }
+  function flowerPollen(d, x, y) { var i = flowerAt(x, y); return i >= 0 && !lastMin(d) && d.flowers[i].stack[d.flowers[i].stack.length - 1] === 'pollen'; }
   function rivalStep(g, d, r) {
     var blocked = rivalBlocked(d), next = null;
+    if (r.state === 'park') { if (inLZ('blue', r.cell)) return null; return route(r.cell, function (x, y) { return inLZ('blue', { x: x, y: y }); }, blocked); }
     if (r.state === 'flower') {
-      var F = FLOWERS[r.target];
-      if (flowerAt(r.cell.x, r.cell.y) === r.target) { placeNectar(g, d, r.target, 'blue'); r.state = r.carry ? 'toShoot' : 'collect'; r.flowerT = 28 + Math.random() * 12; return null; }
+      if (flowerAt(r.cell.x, r.cell.y) === r.target) {
+        var loose = -1; d.extra.forEach(function (p, i) { if (p.kind === 'nectar' && p.color === 'blue' && p.fly <= 0) loose = i; });
+        if (loose >= 0) d.extra.splice(loose, 1); else d.bank.blue--;
+        placeInFlower(d, r.target, 'blue', 'blue'); r.state = r.carry ? 'toShoot' : 'collect'; r.flowerT = 9 + Math.random() * 6; return null;
+      }
       next = route(r.cell, function (x, y) { return flowerAt(x, y) === r.target; }, blocked);
       if (!next) r.wait = (r.wait || 0) + 1;
-      if (r.wait > 12) { r.wait = 0; r.state = 'collect'; r.flowerT = 8; }
+      if (r.wait > 12) { r.wait = 0; r.state = 'collect'; r.flowerT = 5; }
       return next;
     }
     if (r.state === 'collect') {
-      next = route(r.cell, function (x, y) { return pollenAt(d, x, y) !== null; }, blocked);
+      next = route(r.cell, function (x, y) { return pollenAt(d, x, y) !== null || flowerPollen(d, x, y); }, blocked);
       if (!next && r.carry > 0) r.state = 'toShoot';
     }
     if (r.state === 'toShoot') {
@@ -186,10 +226,12 @@
   }
   function updateRival(g, d, dt) {
     var r = d.rival;
+    if (d.phase === 'teleop' && d.clock < 9 && r.state !== 'shoot') r.state = 'park';
     r.flowerT -= dt;
-    if (r.state === 'collect' && r.flowerT <= 0) {
-      var choices = [0, 1, 2, 3].filter(function (i) { return d.flowers[i].owner !== 'blue'; });
-      if (choices.length) { r.target = Arcade.pick(choices); r.state = 'flower'; r.wait = 0; } else r.flowerT = 10;
+    var nectarLeft = d.bank.blue > 0 || d.extra.some(function (p) { return p.kind === 'nectar' && p.color === 'blue'; });
+    if (r.state === 'collect' && lastMin(d) && r.flowerT <= 0 && nectarLeft) {
+      var choices = [0, 1, 2, 3].filter(function (i) { return owner(d.flowers[i]) !== 'blue' && d.flowers[i].stack.length < FLOWER_CAP; });
+      if (choices.length) { r.target = Arcade.pick(choices); r.state = 'flower'; r.wait = 0; } else r.flowerT = 6;
     }
     if (r.state === 'shoot') {
       r.shootT -= dt;
@@ -203,11 +245,12 @@
     r.step += dt * r.speed;
     if (r.step < 1) return;
     r.step = 0;
+    if (!r.left && !same(r.cell, r.start)) { r.left = true; if (d.phase === 'auto') addPts(g, d, 'blue', LEAVE); }
     r.prev = { x: r.cell.x, y: r.cell.y };
-    var p = pollenAt(d, r.cell.x, r.cell.y);
-    if ((r.state === 'collect' || r.state === 'toShoot') && p !== null && r.carry < 4) {
-      r.carry++; addPts(g, d, 'blue', 1);
-      if (p === 'main') d.pollen = free(d); else d.extra.splice(p, 1);
+    if ((r.state === 'collect' || r.state === 'toShoot') && r.carry < CAP) {
+      var p = pollenAt(d, r.cell.x, r.cell.y), fi = flowerAt(r.cell.x, r.cell.y);
+      if (p !== null) { r.carry++; if (p === 'main') d.pollen = null; else d.extra.splice(p, 1); }
+      else if (fi >= 0 && flowerPollen(d, r.cell.x, r.cell.y) && takeFromFlower(d, fi)) r.carry++;
       if (r.carry >= 3) r.state = 'toShoot';
     }
     var n = rivalStep(g, d, r);
@@ -222,6 +265,7 @@
     h.tipping = true; h.spilled = false; h.slammed = false; h.tipT = -0.3; h.from = h.tip; d.hive.wobble = 1.6;
     var col = name === 'red' ? '#ff4b4b' : '#4b9bff';
     fx.pop(HR.x + HR.w * SIDE_X[name], HR.y - 10, name.toUpperCase() + ' HIVE TIPPED! +' + addPts(g, d, name, TIP_POINTS), col);
+    enterNectar(d, name, 1);
     if (name === 'red') {
       h.tips++;
       var tier = RP_TIPS.indexOf(h.tips);
@@ -266,7 +310,6 @@
       if (name === 'red') h.pending = Math.max(0, h.pending - w);
       if (h.tipping) { scatter(d, [s.kind === 'pollen' ? { kind: 'pollen' } : { kind: 'nectar', color: s.kind }], s.x1, s.y1); continue; }
       h.n += w; h.contents.push(s.kind);
-      fx.pop(s.x1, s.y1 - 14, '+' + addPts(g, d, name, 2), col);
       fx.burst(s.x1, s.y1, col, 10, 110);
       d.hive.wobble = Math.max(d.hive.wobble || 0, 0.25 + 0.1 * h.n);
       if (h.n >= TIP_AT - 0.01) startTip(g, d, h, name);
@@ -279,7 +322,7 @@
     d.hive.wobble = Math.max(0, (d.hive.wobble || 0) - dt);
     [['red', d.red], ['blue', d.hive]].forEach(function (e) { if (e[1].tipping && e[1].tipT > 0 && Math.random() < dt * 30) fx.burst(HR.x + HR.w * (SIDE_X[e[0]] + (Math.random() - 0.5) * 0.3), HR.y + HR.h * Math.random(), e[0] === 'red' ? '#ff4b4b' : '#4b9bff', 2, 90); });
     d.extra.forEach(function (p) { if (p.fly > 0) p.fly = Math.max(0, p.fly - dt); });
-    d.flowers.forEach(function (f) { f.cool = Math.max(0, f.cool - dt); if (!f.pollen) { f.regrow -= dt; if (f.regrow <= 0) f.pollen = true; } });
+    d.flowers.forEach(function (f) { f.cool = Math.max(0, f.cool - dt); });
   }
 
   function background(g) {
@@ -302,22 +345,23 @@
 
   Arcade.game({
     key: 'pollen-run', width: W, height: H,
-    title: 'Pollen Run', intro: 'A two-minute BIOBUZZ match. First, program your autonomous path with the arrow keys, then watch The Phoenix run it for double points. In teleop you drive. Drive under the red side of the hive to launch what you carry. Eight pollen tip it (nectar is heavier) for +20, and everything inside rolls out across the field. Put red nectar on the flowers to own them and knock their pollen loose. Blue nectar belongs to the other alliance, so grabbing it is a foul. Beat the blue robot before the buzzer.',
+    title: 'Pollen Run', intro: 'A two-minute BIOBUZZ match with the real point values. Program your autonomous path, then drive. You hold 4 balls at a time. Launch into the red side of the hive: 8 pollen tip it for 20, everything rolls out and a red nectar joins the field. Take pollen out of the flowers early, then fill them in the last minute, where the top nectar owns the flower. Park in the red zone at the buzzer. Don\'t grab blue nectar.',
     start: function (g) {
-      var body = [{ x: START.x, y: START.y }];
+      // The Phoenix starts in the red LOADING ZONE with 4 pre-loaded POLLEN
+      var body = [{ x: 0, y: 4 }, { x: 0, y: 3 }, { x: 0, y: 2 }, { x: 0, y: 1 }, { x: 0, y: 0 }];
       g.data = {
         phase: 'program', plan: [], planCells: [{ x: START.x, y: START.y }], clock: 0, idleT: 0,
         body: body, prev: body.map(function (c) { return { x: c.x, y: c.y }; }), dir: 'right', prevDir: 'right', queue: [], step: 0, speed: SPEED, stopped: true,
-        nectar: null, nectarT: 0, eaten: 0, flash: 0, roll: 0, ghost: null, crash: 0, bump: 0, blue: 0,
-        extra: [], shots: [], rings: [], recoil: 0, trail: [], rp: 0, rpFlash: 0,
+        pollen: null, nectar: null, eaten: 0, flash: 0, roll: 0, ghost: null, crash: 0, bump: 0, blue: 0, warned: false, left: false,
+        extra: [], shots: [], rings: [], recoil: 0, trail: ['pollen', 'pollen', 'pollen', 'pollen'], rp: 0, rpFlash: 0, bank: { red: BANK, blue: BANK },
         hive: { n: 0, tip: 0, tipping: false, nectar: 3, contents: [] },
         red: { n: 0, pending: 0, tip: 0, tipping: false, tipT: 0, from: 0, tips: 0, nectar: 3, contents: [] },
-        flowers: FLOWERS.map(function () { return { owner: null, stack: [], pollen: true, cool: 0, regrow: 0 }; })
+        flowers: FLOWERS.map(function () { return { stack: ['pollen', 'pollen', 'pollen', 'pollen'], cool: 0 }; })
       };
       var d = g.data;
-      d.rival = { cell: { x: 16, y: 2 }, prev: { x: 16, y: 2 }, step: 0, speed: 3.4, faceV: [0, 1], state: 'collect', carry: 0, num: Arcade.pick(TEAMS), moving: false, flowerT: 20 };
-      d.pollen = free(d);
-      for (var i = 0; i < 8; i++) { var c = free(d); d.extra.push({ x: c.x, y: c.y, kind: 'pollen', fly: 0 }); }
+      d.rival = { cell: { x: 17, y: 13 }, prev: { x: 17, y: 13 }, start: { x: 17, y: 13 }, step: 0, speed: 3.4, faceV: [-1, 0], state: 'toShoot', carry: 4, num: Arcade.pick(TEAMS), moving: false, flowerT: 0 };
+      // 4 POLLEN in each GARDEN, in a line from the corner
+      [[0, 17], [1, 17], [2, 17], [0, 16], [17, 0], [16, 0], [15, 0], [17, 1]].forEach(function (c) { d.extra.push({ x: c[0], y: c[1], kind: 'pollen', fly: 0 }); });
       fx.clear();
     },
     update: function (g, dt) {
@@ -330,11 +374,11 @@
         if (d.idleT > 1 || d.clock >= AUTO_MAX) startTeleop(g, d);
       } else {
         d.clock -= dt;
+        if (d.clock <= 60 && !d.lastMinDone) { d.lastMinDone = true; enterNectar(d, 'red', BANK); enterNectar(d, 'blue', BANK); fx.pop(W / 2, FY + 60, '1:00 LEFT! FLOWERS OPEN, ALL NECTAR IN', '#ffe066'); }
         if (d.clock <= 0) { d.clock = 0; return finish(g, d); }
       }
       if (!d.stopped) { d.step += dt * d.speed; d.roll += dt * d.speed * 1.6; }
       else if (d.queue.length || (d.phase === 'auto' && d.plan.length)) d.step = 1;
-      if (d.nectar) { d.nectarT -= dt; if (d.nectarT <= 0) { fx.burst(cx(d.nectar.x), cy(d.nectar.y), d.nectar.color === 'blue' ? '#4b9bff' : '#ff4b4b', 8, 60); d.nectar = null; } }
       updateRival(g, d, dt);
       updateHive(g, d, dt);
       while (d.step >= 1) {
@@ -351,34 +395,37 @@
           if (d.phase === 'teleop') d.stopped = true;
           hold(); continue;
         }
+        if (!d.left) { d.left = true; if (d.phase === 'auto') fx.pop(cx(h.x), cy(h.y) - 20, 'LEAVE +' + addPts(g, d, 'red', LEAVE), '#ff8a8a'); }
         var old = d.body.map(function (c) { return { x: c.x, y: c.y }; });
         d.body.unshift(n);
         var grow = false, full = d.trail.length >= CAP;
         d.ghost = null;
-        var take = function (kind, pts) {
-          grow = true; d.trail.unshift(kind);
-          d.ghost = { x: n.x, y: n.y, kind: kind === 'pollen' ? 'pollen' : kind, pts: pts ? addPts(g, d, 'red', pts) : 0 };
-        };
-        if (!full && same(n, d.pollen)) {
-          take('pollen', 1); d.eaten++; d.pollen = free(d);
-          if (!d.nectar && d.eaten % 5 === 0) { var sp = aroundHive(d, 1); d.nectar = sp.length ? Arcade.pick(sp) : free(d); d.nectar.color = Math.random() < 0.75 ? 'red' : 'blue'; d.nectarT = 8; }
-        }
-        for (var e = d.extra.length - 1; e >= 0 && !grow && !full; e--) if (d.extra[e].fly <= 0 && same(d.extra[e], n)) {
+        var take = function (kind) { grow = true; d.trail.unshift(kind); d.ghost = { x: n.x, y: n.y, kind: kind }; };
+        var fi = flowerAt(n.x, n.y), loose = false;
+        for (var e = d.extra.length - 1; e >= 0 && !grow; e--) if (d.extra[e].fly <= 0 && same(d.extra[e], n)) {
+          loose = true; if (full) break;
           var it = d.extra.splice(e, 1)[0];
-          if (it.kind === 'nectar') take(it.color, 0); else { take('pollen', 1); d.eaten++; }
+          take(it.kind === 'nectar' ? it.color : 'pollen');
         }
-        if (!grow && !full && d.nectar && same(n, d.nectar)) { take(d.nectar.color, 0); d.nectar = null; d.flash = 0.25; }
-        if (grow && d.trail[0] === 'blue') { d.blue += FOUL; fx.pop(cx(n.x), cy(n.y) - 30, 'FOUL! BLUE NECTAR +' + FOUL + ' BLUE', '#4b9bff'); d.bump = performance.now(); }
-        if (full && (same(n, d.pollen) || d.extra.some(function (p) { return p.fly <= 0 && same(p, n); })) && !d.fullT) { fx.pop(cx(n.x), cy(n.y) - 16, 'FULL! GO SCORE', '#ffe066'); d.fullT = 1; }
+        // FLOWER: before the last minute you can take its POLLEN out
+        if (!grow && !full && fi >= 0 && !lastMin(d) && !d.flowers[fi].cool && takeFromFlower(d, fi)) take('pollen');
+        if (grow && d.trail[0] === 'blue') {   // G408: don't control opponent NECTAR
+          d.bump = performance.now();
+          if (!d.warned) { d.warned = true; fx.pop(cx(n.x), cy(n.y) - 30, 'WARNING: THAT\'S BLUE NECTAR', '#4b9bff'); }
+          else { d.blue += FOUL; fx.pop(cx(n.x), cy(n.y) - 30, 'FOUL! +' + FOUL + ' BLUE', '#4b9bff'); }
+        }
+        if (full && loose && !d.fullT) { fx.pop(cx(n.x), cy(n.y) - 16, '4 MAX! GO SCORE', '#ffe066'); d.fullT = 1; }
         if (!full) d.fullT = 0;
         if (!grow) d.body.pop();
         d.prev = d.body.map(function (c, i) { return old[Math.min(i, old.length - 1)]; });
         d.prev[0] = old[0];
-        // FLOWER: place the red NECTAR closest to the robot
-        var fi = flowerAt(n.x, n.y);
-        if (fi >= 0 && !d.flowers[fi].cool) {
-          var j = d.trail.indexOf('red');
-          if (j >= 0) { d.trail.splice(j, 1); d.body.pop(); d.prev.pop(); placeNectar(g, d, fi, 'red'); }
+        // FLOWER in the last minute: red NECTAR first (ownership), otherwise POLLEN
+        if (fi >= 0 && !d.flowers[fi].cool && d.trail.length) {
+          if (!lastMin(d)) { if (d.trail.indexOf('red') >= 0 && !d.flowerHint) { d.flowerHint = 1; fx.pop(FLOWERS[fi].px, FLOWERS[fi].py + 30, 'FLOWERS OPEN AT 1:00', '#ffe066'); } }
+          else if (d.flowers[fi].stack.length < FLOWER_CAP) {
+            var j = d.trail.indexOf('red'); if (j < 0) j = d.trail.indexOf('pollen');
+            if (j >= 0) { var kk = d.trail.splice(j, 1)[0]; d.body.pop(); d.prev.pop(); placeInFlower(d, fi, 'red', kk); }
+          }
         }
         // Under the red side of the HIVE: launch what you carry into the red CELL, just enough to tip it
         if (underRed(n.x, n.y) && d.trail.length && !d.red.tipping) {
@@ -396,8 +443,8 @@
       if (d.ghost && d.step > 0.55 && !d.ghost.done) {
         d.ghost.done = true;
         var gx = cx(d.ghost.x), gy = cy(d.ghost.y);
-        if (d.ghost.kind === 'pollen') { fx.burst(gx, gy, '#ffd83a', 14, 150); fx.pop(gx, gy - 10, '+' + d.ghost.pts, '#ffe066'); }
-        else { var c = d.ghost.kind === 'blue' ? '#4b9bff' : '#ff4b4b'; fx.burst(gx, gy, c, 24, 210); fx.pop(gx, gy - 10, 'NECTAR', c); }
+        if (d.ghost.kind === 'pollen') fx.burst(gx, gy, '#ffd83a', 14, 150);
+        else { var c = d.ghost.kind === 'blue' ? '#4b9bff' : '#ff4b4b'; fx.burst(gx, gy, c, 24, 210); }
       }
     },
     draw: function (g, ctx) {
@@ -435,12 +482,12 @@
         });
       }
       ctx.fillStyle = 'rgba(0,0,0,.32)'; Arcade.rr(ctx, HR.x + 6, HR.y + 10, HR.w, HR.h, 16); ctx.fill();
-      var fr = u * 0.2, carryingRed = d.trail && d.trail.indexOf('red') >= 0;
+      var fr = u * 0.2, carryingRed = d.trail && d.trail.indexOf('red') >= 0 && lastMin(d);
       FLOWERS.forEach(function (F, i) {
-        var f = d.flowers ? d.flowers[i] : { pollen: true, stack: [] };
+        var f = d.flowers ? d.flowers[i] : { stack: ['pollen'] }, top = f.stack[f.stack.length - 1];
         if (carryingRed) F.cells.forEach(function (c) { ctx.fillStyle = 'rgba(255,75,75,' + (0.12 + 0.08 * Math.sin(t * 5)) + ')'; ctx.fillRect(FX + c.x * T + 2, FY + c.y * T + 2, T - 4, T - 4); });
-        Arcade.flower(ctx, F.px, F.py, fr, t, { owner: f.owner, top: f.stack.length ? f.stack[f.stack.length - 1] : null, empty: !f.pollen });
-        if (f.stack.length > 1) { ctx.fillStyle = '#fff'; ctx.font = '700 10px "Space Grotesk", Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('x' + f.stack.length, F.px + fr * 1.1, F.py - fr * 1.1); }
+        Arcade.flower(ctx, F.px, F.py, fr, t, { owner: owner(f), top: top && top !== 'pollen' ? top : null, empty: !top });
+        if (f.stack.length) { ctx.fillStyle = '#fff'; ctx.font = '700 10px "Space Grotesk", Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f.stack.length, F.px + fr * 1.1, F.py - fr * 1.1); }
       });
 
       if (!d.body) { // title screen
@@ -451,7 +498,7 @@
       }
       var f = g.running && !d.stopped ? ease(d.step) : 1;
       var bob = 1 + 0.08 * Math.sin(t * 5);
-      Arcade.pollen(ctx, cx(d.pollen.x), cy(d.pollen.y), T * 0.46 * bob, true, t * 0.8);
+      if (d.pollen) Arcade.pollen(ctx, cx(d.pollen.x), cy(d.pollen.y), T * 0.46 * bob, true, t * 0.8);
       // Loose balls: rolling out (bouncing, slowing down) or sitting on the field
       d.extra.forEach(function (p, i) {
         var tx = cx(p.x), ty = cy(p.y), nect = p.kind === 'nectar';
@@ -464,11 +511,6 @@
         } else if (nect) { ctx.globalAlpha = p.color === 'red' ? 1 : 0.85; Arcade.nectar(ctx, tx, ty, T * 0.5 * (1 + 0.06 * Math.sin(t * 5 + i)), p.color, t + i); ctx.globalAlpha = 1; }
         else Arcade.pollen(ctx, tx, ty, T * 0.42 * (1 + 0.05 * Math.sin(t * 5 + i)), true, t * 0.8 + i);
       });
-      if (d.nectar) {
-        ctx.globalAlpha = d.nectarT < 2 ? 0.35 + 0.65 * Math.abs(Math.sin(d.nectarT * 9)) : 1;
-        Arcade.nectar(ctx, cx(d.nectar.x), cy(d.nectar.y), T * 0.5 * bob, d.nectar.color, t);
-        ctx.globalAlpha = 1;
-      }
       if (d.ghost && !d.ghost.done) {
         var gs = 1 - f * 0.6;
         if (d.ghost.kind === 'pollen') Arcade.pollen(ctx, cx(d.ghost.x), cy(d.ghost.y), T * 0.46 * gs, false);
@@ -538,6 +580,9 @@
       }
       ctx.fillStyle = '#ffe066'; ctx.font = '700 9px "Space Grotesk", Inter, sans-serif'; ctx.fillText('POLLINATOR', px + pw / 2, py + 46);
       ctx.font = '700 20px "Space Grotesk", Inter, sans-serif'; ctx.fillText(d.rp + ' RP', px + pw / 2, py + 66);
+      ctx.fillStyle = 'rgba(0,0,0,.45)'; Arcade.rr(ctx, px, py + 90, pw, 40, 8); ctx.fill();
+      ctx.fillStyle = '#ffb4b4'; ctx.font = '700 9px "Space Grotesk", Inter, sans-serif'; ctx.fillText('NECTAR', px + pw / 2, py + 101);
+      for (var bi = 0; bi < BANK; bi++) { if (bi < d.bank.red) Arcade.nectar(ctx, px + 8 + bi * 9, py + 118, 4, 'red'); else { ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.beginPath(); ctx.arc(px + 8 + bi * 9, py + 118, 3, 0, Math.PI * 2); ctx.fill(); } }
       // Match scoreboard
       var sbw = 300, sbx = W / 2 - sbw / 2, sby = FY + 4;
       ctx.fillStyle = 'rgba(0,0,0,.62)'; Arcade.rr(ctx, sbx, sby, sbw, 30, 15); ctx.fill();
@@ -550,11 +595,11 @@
       ctx.font = '700 12px "Space Grotesk", Inter, sans-serif'; ctx.fillText(label, W / 2, sby + 16);
       // Programming panel
       if (d.phase === 'program' && g.running) {
-        ctx.fillStyle = 'rgba(10,12,16,.82)'; Arcade.rr(ctx, FX + 50, FY + 42, N * T - 100, 116, 12); ctx.fill();
-        ctx.fillStyle = '#ffb020'; ctx.font = '700 15px "Space Grotesk", Inter, sans-serif'; ctx.fillText('PROGRAM YOUR AUTONOMOUS', W / 2, FY + 62);
+        ctx.fillStyle = 'rgba(10,12,16,.82)'; Arcade.rr(ctx, FX + 50, PANEL_Y, N * T - 100, 120, 12); ctx.fill();
+        ctx.fillStyle = '#ffb020'; ctx.font = '700 15px "Space Grotesk", Inter, sans-serif'; ctx.fillText('PROGRAM YOUR AUTONOMOUS', W / 2, PANEL_Y + 20);
         ctx.fillStyle = '#dfe3ea'; ctx.font = '500 12px Inter, sans-serif';
-        ctx.fillText('Arrow keys (or swipes) draw the path. Back up to undo.', W / 2, FY + 84);
-        ctx.fillText('Pass under the red hive to launch. Steps: ' + d.plan.length + '/' + PLAN_MAX, W / 2, FY + 102);
+        ctx.fillText('Arrow keys (or swipes) draw the path. Back up to undo.', W / 2, PANEL_Y + 42);
+        ctx.fillText('Under the red hive = launch. End in the red zone = park +5. Steps: ' + d.plan.length + '/' + PLAN_MAX, W / 2, PANEL_Y + 60);
         button(ctx, BTN.undo, 'UNDO', false); button(ctx, BTN.run, 'RUN AUTO', true);
       }
       if (d.phase === 'teleop' && d.stopped && d.clock > TELEOP - 3) { ctx.fillStyle = '#fff'; ctx.font = '700 13px "Space Grotesk", Inter, sans-serif'; ctx.fillText('Your robot now. Press an arrow key to drive.', W / 2, FY + 52); }

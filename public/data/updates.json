@@ -96,5 +96,12 @@
   "title": "Pollen Run is a real match now",
   "text": "Pollen Run plays like a BIOBUZZ match now. You program an autonomous path before it starts, auto runs it for double points, then you get two minutes of teleop against a blue robot that's on the field the whole time. Crashing doesn't end your game anymore, it just stops you.\n\nThe hive tips at eight pollen (five nectar or three of each also work), shows what you've scored inside it, and when it tips everything rolls out across the field, including the three nectar it starts with. Flowers count now too: put red nectar on one to score, own it at the buzzer and knock its pollen loose. You can grab blue nectar, but it's a foul.",
   "link": "https://firebytes32734.com/games/pollen-run"
+ },
+ {
+  "id": "2026-12-10-pollen-run-real-scoring",
+  "date": "2026-12-10",
+  "title": "Pollen Run now scores like the real manual",
+  "text": "Pollen Run uses the real BIOBUZZ point values from the competition manual now. You start in the loading zone with 4 pollen and can only hold 4 at a time. Leaving the wall in auto is 3, parking is 5, a tip is 20 and every ball still in your cell at the buzzer is 2.\n\nFlowers start with 4 pollen you can steal early. With a minute left, all the nectar comes in and the flowers open: the bottom nectar earns 5, and whoever has the top nectar owns the flower for 2 per ball inside. Every time your hive tips, another red nectar comes onto the field.",
+  "link": "https://firebytes32734.com/games/pollen-run"
  }
 ]
