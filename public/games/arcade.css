@@ -131,3 +131,6 @@
 .hs-row input:focus{outline:2px solid #ffd166;outline-offset:1px}
 .hs-row .btn{padding:10px 16px}
 .hs-msg{margin:8px 0 0;color:#ffb4a8;font-size:.9rem;min-height:1em}
+.game-opts{display:flex;justify-content:center;margin:12px 0 0;color:var(--muted);font-size:.9rem}
+.game-opts label{display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+.game-opts input{accent-color:#ff4b4b;width:16px;height:16px}
