@@ -26,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css?v=27">
-<link rel="stylesheet" href="/games/arcade.css?v=7">
+<link rel="stylesheet" href="/games/arcade.css?v=6">
 </head>
 <body>
 <header class="nav" id="nav">
@@ -58,7 +58,6 @@
       <div class="game-scores"><span><small>Score</small><b id="score">0</b></span><span><small>Best</small><b id="best">–</b></span></div>
     </div>
     <div class="game-stage" id="stage"><div class="game-overlay" id="overlay"></div></div>
-    <p class="game-opts"><label><input type="checkbox" id="shakeOpt" checked> Camera shake</label></p>
     <div class="game-pad"><button type="button" data-pad="up" aria-label="Up">↑</button><button type="button" data-pad="left" aria-label="Left">←</button><button type="button" data-pad="down" aria-label="Down">↓</button><button type="button" data-pad="right" aria-label="Right">→</button></div>
     <p class="game-help"><b>Controls:</b> before the match, program your auto with the arrow keys (or swipes). You get 60 moves, and every robot makes one move each half second during auto. Backspace or Undo removes a move, then hit Run Auto. In teleop, arrow keys or WASD steer, Space stops, swipe on a phone. Your robot can carry as many balls as you want. The other robots' balls trail behind them too (4 max, the real limit), and you can't drive through any robot or anyone's trail, including your own, and there are 40 pollen on the field: 4 in each flower, 4 in each garden and 4 preloaded on each robot. Every time your hive tips, a red banner pops up: press <b>N</b> (or click + Nectar) to have your human player drop a red nectar through the loading zone: one per red tip, then all that are left once a minute remains. Scoring follows the BIOBUZZ manual: leave 3, hive tip 20, 2 per ball left in your cell, 1 per ball in your garden, 5 per robot parked. In the last minute the bottom nectar in a flower earns 5 and the top nectar owns it for 2 per ball inside. Grabbing blue nectar gets a warning, then a 5-point foul.</p>
     <div class="game-about"><h2>One robot. A whole field of pollen. A tail that never stops growing.</h2><p>Every ball you scoop up rolls along behind you, so the better you do, the tighter it gets. Then another team rolls in to score on the hive. Don't hit them. Or wait for them to tip it and grab everything that spills out. Want to shrink your tail? Dump it into the red hive and go for the Pollinator RP.</p></div>
@@ -75,7 +74,6 @@
 </footer>
 <script src="/site.js?v=8" defer></script>
 <script src="/games/arcade.js?v=8"></script>
-<script src="/games/pollen-run.js?v=19"></script>
-<script>(function(){var c=document.getElementById('shakeOpt');try{c.checked=localStorage.getItem('pollenRunShake')!=='off';}catch(e){}c.addEventListener('change',function(){if(window.pollenRunShake)window.pollenRunShake(c.checked);c.blur();});})();</script>
+<script src="/games/pollen-run.js?v=17"></script>
 </body>
 </html>

@@ -36,19 +36,6 @@
   var PANEL_Y = FY + N * T - 168;
   var BTN = { undo: { x: W / 2 - 130, y: PANEL_Y + 76, w: 110, h: 32 }, run: { x: W / 2 + 20, y: PANEL_Y + 76, w: 110, h: 32 }, nectar: { x: 4, y: FY + 146, w: SIDE - 8, h: 74 } };
   var fx = Arcade.fx(), bg = null;
-  // Camera shake can be turned off (saved per browser)
-  var SHAKE = true; try { SHAKE = localStorage.getItem('pollenRunShake') !== 'off'; } catch (e) {}
-  window.pollenRunShake = function (on) { SHAKE = on; try { localStorage.setItem('pollenRunShake', on ? 'on' : 'off'); } catch (e) {} };
-  // Keep the screen calm: skip small chatter, never stack two messages in the same spot, and use fewer particles
-  var QUIET = /^(POLLEN IN|NECTAR IN|NECTAR IN!|LAUNCH x\d+|NECTAR UNLOCKED! PRESS N)$/, popAt = [];
-  var rawPop = fx.pop, rawBurst = fx.burst;
-  fx.pop = function (x, y, text, color) {
-    if (QUIET.test(text)) return;
-    var now = performance.now(); popAt = popAt.filter(function (p) { return now - p.t < 900; });
-    if (popAt.some(function (p) { return Math.abs(p.x - x) < 220 && Math.abs(p.y - y) < 60; })) return;
-    popAt.push({ x: x, y: y, t: now }); rawPop(x, y, text, color);
-  };
-  fx.burst = function (x, y, color, n, speed) { rawBurst(x, y, color, Math.max(3, Math.round((n || 14) * 0.4)), (speed || 140) * 0.8); };
 
   // The HIVE's legs: solid cells at its four corners. Everything else under the HIVE is open.
   var LEGS = [[HIVE.x0, HIVE.y0], [HIVE.x0, HIVE.y1], [HIVE.x1, HIVE.y0], [HIVE.x1, HIVE.y1]];
@@ -128,7 +115,7 @@
   }
   function startTeleop(g, d) {
     if (inLZ('red', d.body[0])) fx.pop(cx(d.body[0].x) + 30, cy(d.body[0].y) - 20, 'AUTO PARK +' + addPts(g, d, 'red', PARK), '#ff8a8a');
-    d.bots.forEach(function (b) { if (inLZ(b.team, b.cell)) { addPts(g, d, b.team, PARK); (function () {})(cx(b.cell.x), cy(b.cell.y) - 20, 'AUTO PARK +' + PARK, b.team === 'red' ? '#ff8a8a' : '#8ab8ff'); } });
+    d.bots.forEach(function (b) { if (inLZ(b.team, b.cell)) { addPts(g, d, b.team, PARK); fx.pop(cx(b.cell.x), cy(b.cell.y) - 20, 'AUTO PARK +' + PARK, b.team === 'red' ? '#ff8a8a' : '#8ab8ff'); } });
     d.phase = 'teleop'; d.clock = TELEOP; d.stopped = true; d.queue = []; d.plan = []; d.speed = SPEED;
     d.bots.forEach(function (b) { b.parking = false; });
     fx.pop(W / 2, FY + 60, 'TELEOP  2:00', '#ffe066');
@@ -408,7 +395,7 @@
     d.recoil = Math.max(0, (d.recoil || 0) - dt * 6);
     d.rings.forEach(function (r) { r.t += dt; }); d.rings = d.rings.filter(function (r) { return r.t < 0.45; });
     d.hive.wobble = Math.max(0, (d.hive.wobble || 0) - dt);
-    if (false) [['red', d.red], ['blue', d.hive]].forEach(function (e) { if (e[1].tipping && e[1].tipT > 0 && Math.random() < dt * 30) fx.burst(HR.x + HR.w * (SIDE_X[e[0]] + (Math.random() - 0.5) * 0.3), HR.y + HR.h * Math.random(), e[0] === 'red' ? '#ff4b4b' : '#4b9bff', 2, 90); });
+    [['red', d.red], ['blue', d.hive]].forEach(function (e) { if (e[1].tipping && e[1].tipT > 0 && Math.random() < dt * 30) fx.burst(HR.x + HR.w * (SIDE_X[e[0]] + (Math.random() - 0.5) * 0.3), HR.y + HR.h * Math.random(), e[0] === 'red' ? '#ff4b4b' : '#4b9bff', 2, 90); });
     d.extra.forEach(function (p) { if (p.fly > 0) p.fly = Math.max(0, p.fly - dt); });
     d.flowers.forEach(function (f) { f.cool = Math.max(0, f.cool - dt); });
   }
@@ -545,8 +532,7 @@
       if (!bg) bg = background(g);
       var d = g.data, now = performance.now(), t = now / 1000;
       ctx.save();
-      if (!SHAKE) {}
-      else if (d.crash && now - d.crash < 350) { var k = 1 - (now - d.crash) / 350; ctx.translate((Math.random() - 0.5) * 12 * k, (Math.random() - 0.5) * 12 * k); }
+      if (d.crash && now - d.crash < 350) { var k = 1 - (now - d.crash) / 350; ctx.translate((Math.random() - 0.5) * 12 * k, (Math.random() - 0.5) * 12 * k); }
       else if (d.bump && now - d.bump < 200) { var k1 = 1 - (now - d.bump) / 200; ctx.translate((Math.random() - 0.5) * 5 * k1, (Math.random() - 0.5) * 5 * k1); }
       ctx.drawImage(bg, 0, 0, W, H);
       var hive = d.hive || { n: 0, tip: 0 };
@@ -555,7 +541,7 @@
         d.hiveAlpha = (d.hiveAlpha == null ? 1 : d.hiveAlpha) + ((under ? 0.3 : 1) - (d.hiveAlpha == null ? 1 : d.hiveAlpha)) * 0.2;
         var wob = hive.wobble || 0, sh = Math.min(1, wob) * (hive.tipping || (d.red && d.red.tipping) ? 5 : 2.5);
         ctx.save();
-        if (wob && SHAKE) { ctx.translate(HR.x + HR.w / 2, HR.y + HR.h); ctx.rotate(Math.sin(t * 38) * 0.012 * Math.min(1, wob)); ctx.translate(-(HR.x + HR.w / 2), -(HR.y + HR.h)); ctx.translate(Math.sin(t * 47) * sh, Math.cos(t * 41) * sh * 0.5); }
+        if (wob) { ctx.translate(HR.x + HR.w / 2, HR.y + HR.h); ctx.rotate(Math.sin(t * 38) * 0.012 * Math.min(1, wob)); ctx.translate(-(HR.x + HR.w / 2), -(HR.y + HR.h)); ctx.translate(Math.sin(t * 47) * sh, Math.cos(t * 41) * sh * 0.5); }
         ctx.globalAlpha = d.hiveAlpha;
         Arcade.hive(ctx, HR.x, HR.y, HR.w, HR.h, t, {
           pips: TIP_AT,
@@ -720,13 +706,13 @@
       // Human player prompt: impossible to miss when a NECTAR can be dropped in
       var ready = d.bank && d.phase !== 'program' ? nectarReady(d, 'red') : 0;
       if (ready && g.running) {
-        var bw = 470, bx = W / 2 - bw / 2, by = FY + N * T - 46, pulse = 1;
+        var bw = 470, bx = W / 2 - bw / 2, by = FY + N * T - 46, pulse = 0.75 + 0.25 * Math.sin(t * 7);
         ctx.fillStyle = 'rgba(120,10,20,' + (0.85 * pulse) + ')'; Arcade.rr(ctx, bx, by, bw, 34, 17); ctx.fill();
         ctx.strokeStyle = '#ff4b4b'; ctx.lineWidth = 2; Arcade.rr(ctx, bx, by, bw, 34, 17); ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.font = '700 13px "Space Grotesk", Inter, sans-serif';
         ctx.fillText('HUMAN PLAYER: press N (or click + NECTAR) to drop ' + (ready === 1 ? 'a red nectar' : ready + ' red nectar'), W / 2, by + 18);
         // arrow to the button and a glow where it will land
-        var ax = NB.x + NB.w + 6, ay = NB.y + NB.h / 2;
+        var ax = NB.x + NB.w + 6 + Math.sin(t * 7) * 4, ay = NB.y + NB.h / 2;
         ctx.fillStyle = '#ff4b4b'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + 12, ay - 8); ctx.lineTo(ax + 12, ay + 8); ctx.fill();
         LZ.red.forEach(function (z) { ctx.fillStyle = 'rgba(255,75,75,' + (0.15 + 0.15 * Math.sin(t * 7)) + ')'; ctx.fillRect(FX + z.x * T + 2, FY + z.y * T + 2, T - 4, T - 4); });
         if (!d.readyShown || d.readyShown < ready) fx.pop(W / 2, FY + N * T - 70, 'NECTAR UNLOCKED! PRESS N', '#ff8a8a');
