@@ -8,22 +8,29 @@
   function best(key) { try { return +localStorage.getItem('fb-arcade-' + key) || 0; } catch (e) { return 0; } }
   function saveBest(key, v) { try { localStorage.setItem('fb-arcade-' + key, v); } catch (e) {} }
 
-  // ---- Today's #1: one high score per game per day, kept on the team server with the player's name ----
+  // ---- Today's #1 and the all-time #1 per game, kept on the team server with the player's name ----
   var API = window.FB_API || 'https://firebytes.suryasreenivasan0.workers.dev';
-  var today = {}, views = {};
+  var today = {}, allTime = {}, views = {};
   function loadToday() {
     return fetch(API + '/api/scores', { cache: 'no-store' }).then(function (r) { return r.json(); })
-      .then(function (j) { today = (j && j.scores) || {}; Object.keys(views).forEach(function (k) { views[k](); }); return today; })
+      .then(function (j) { today = (j && j.scores) || {}; allTime = (j && j.allTime) || {}; Object.keys(views).forEach(function (k) { views[k](); }); return today; })
       .catch(function () { return today; });
   }
   var loading = loadToday();
-  // Adds a "Today's #1" box next to the score.
+  // Adds "All-time #1" and "Today's #1" boxes next to the score.
   A.showToday = function (game) {
     var box = document.querySelector('.game-scores'); if (!box || views[game]) return;
-    var span = document.createElement('span'); span.className = 'today-best';
-    var sm = document.createElement('small'); sm.textContent = "Today's #1"; var b = document.createElement('b'); b.textContent = '–';
-    span.appendChild(sm); span.appendChild(b); box.appendChild(span);
-    views[game] = function () { var t = today[game]; b.textContent = t ? t.score + ' · ' + t.name : '–'; span.title = t ? t.name + ' has the top score today' : 'Nobody has set a score today yet'; };
+    function slot(label) {
+      var span = document.createElement('span'); span.className = 'today-best';
+      var sm = document.createElement('small'); sm.textContent = label; var b = document.createElement('b'); b.textContent = '–';
+      span.appendChild(sm); span.appendChild(b); box.appendChild(span); return { span: span, b: b };
+    }
+    var ever = slot('All-time #1'), day = slot("Today's #1");
+    views[game] = function () {
+      var a = allTime[game], t = today[game];
+      ever.b.textContent = a ? a.score + ' · ' + a.name : '–'; ever.span.title = a ? a.name + ' has the best score ever' : 'Nobody has set a score yet';
+      day.b.textContent = t ? t.score + ' · ' + t.name : '–'; day.span.title = t ? t.name + ' has the top score today' : 'Nobody has set a score today yet';
+    };
     views[game]();
   };
   // After a game: if score beats today's #1, ask for a name in the end-of-game box.
@@ -34,7 +41,8 @@
       var t = today[game]; if (t && t.score >= score) return;
       if (overlay.hidden || overlay.querySelector('.hs-form')) return;
       var form = document.createElement('form'); form.className = 'hs-form';
-      var p = document.createElement('p'); p.className = 'hs-title'; p.textContent = "🏆 That's today's highest score! Put your name on it.";
+      var a0 = allTime[game], record = !a0 || score > a0.score;
+      var p = document.createElement('p'); p.className = 'hs-title'; p.textContent = record ? "🏆 That's the highest score ever! Put your name on it." : "🏆 That's today's highest score! Put your name on it.";
       var row = document.createElement('div'); row.className = 'hs-row';
       var input = document.createElement('input'); input.type = 'text'; input.maxLength = 16; input.placeholder = 'Your name'; input.autocomplete = 'off'; input.setAttribute('aria-label', 'Your name');
       var save = document.createElement('button'); save.type = 'submit'; save.className = 'btn'; save.textContent = 'Save';
@@ -49,7 +57,7 @@
         fetch(API + '/api/scores/' + game, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ score: score, name: name }) })
           .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
           .then(function (res) {
-            if (res.ok) { today[game] = res.j.best; if (views[game]) views[game](); form.innerHTML = ''; var done = document.createElement('p'); done.className = 'hs-title'; done.textContent = "You're today's #1, " + res.j.best.name + '!'; form.appendChild(done); if (again) again.focus(); return; }
+            if (res.ok) { today[game] = res.j.best; if (res.j.allTime) allTime = res.j.allTime; else if (record) allTime[game] = res.j.best; if (views[game]) views[game](); form.innerHTML = ''; var done = document.createElement('p'); done.className = 'hs-title'; done.textContent = (record ? "You're the all-time #1, " : "You're today's #1, ") + res.j.best.name + '!'; form.appendChild(done); if (again) again.focus(); return; }
             if (res.status === 409 && res.j.best) { today[game] = res.j.best; if (views[game]) views[game](); form.innerHTML = ''; var lost = document.createElement('p'); lost.className = 'hs-msg'; lost.textContent = res.j.best.name + ' just beat you to it with ' + res.j.best.score + '.'; form.appendChild(lost); return; }
             save.disabled = false; msg.textContent = res.j.error || 'Could not save that. Try again.';
           })

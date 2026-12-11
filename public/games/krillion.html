@@ -649,10 +649,10 @@ paintSub();requestAnimationFrame(loop);
 </style>
 <script>
 (function(){
-  var API='https://firebytes.suryasreenivasan0.workers.dev', GAME='krillion', best=null;
+  var API=window.FB_API||'https://firebytes.suryasreenivasan0.workers.dev', GAME='krillion', best=null, ever=null;
   var line=document.createElement('div'); line.id='fbToday'; var st=document.getElementById('start'); if(st) st.appendChild(line);
-  function paint(){ line.textContent = best ? "TODAY'S #1 · " + best.name.toUpperCase() + ' · ' + best.score : 'NO SCORE TODAY YET · BE THE FIRST'; }
-  function load(){ return fetch(API+'/api/scores',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){ best=(j.scores||{})[GAME]||null; paint(); }).catch(function(){}); }
+  function paint(){ line.textContent = (ever ? "ALL-TIME #1 · " + ever.name.toUpperCase() + ' · ' + ever.score + '   ' : '') + (best ? "TODAY'S #1 · " + best.name.toUpperCase() + ' · ' + best.score : 'NO SCORE TODAY YET · BE THE FIRST'); }
+  function load(){ return fetch(API+'/api/scores',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){ best=(j.scores||{})[GAME]||null; ever=(j.allTime||{})[GAME]||null; paint(); }).catch(function(){}); }
   load();
   var res=document.getElementById('results'), shown=false;
   new MutationObserver(function(){
@@ -664,7 +664,8 @@ paintSub();requestAnimationFrame(loop);
     load().then(function(){
       if(best && best.score>=mine) return;
       var box=document.createElement('div'); box.id='fbHs'; box.className='pf';
-      box.innerHTML='<h3>&#9733; TODAY\'S DEEPEST DIVE &#9733;</h3><form><input maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off"><button type="submit">SAVE</button></form><p></p>';
+      var rec=!ever||mine>ever.score;
+      box.innerHTML='<h3>&#9733; '+(rec?'DEEPEST DIVE EVER':'TODAY\'S DEEPEST DIVE')+' &#9733;</h3><form><input maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off"><button type="submit">SAVE</button></form><p></p>';
       var hero=res.querySelector('.r-hero'); hero.parentNode.insertBefore(box, hero.nextSibling);
       var f=box.querySelector('form'), inp=box.querySelector('input'), msg=box.querySelector('p'), btn=box.querySelector('button');
       setTimeout(function(){inp.focus();},80);
@@ -674,7 +675,7 @@ paintSub();requestAnimationFrame(loop);
         fetch(API+'/api/scores/'+GAME,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({score:mine,name:name})})
           .then(function(r){return r.json().then(function(j){return {ok:r.ok,status:r.status,j:j};});})
           .then(function(x){
-            if(x.ok){ best=x.j.best; paint(); box.innerHTML='<h3>&#9733; YOU\'RE TODAY\'S #1 &#9733;</h3><p style="color:#e8f1ff"></p>'; box.querySelector('p').textContent=best.name+' · '+best.score+' points'; return; }
+            if(x.ok){ best=x.j.best; if(x.j.allTime) ever=x.j.allTime[GAME]||ever; else if(rec) ever=best; paint(); box.innerHTML='<h3>&#9733; '+(rec?'YOU\'RE THE ALL-TIME #1':'YOU\'RE TODAY\'S #1')+' &#9733;</h3><p style="color:#e8f1ff"></p>'; box.querySelector('p').textContent=best.name+' · '+best.score+' points'; return; }
             if(x.status===409&&x.j.best){ best=x.j.best; paint(); box.innerHTML='<p></p>'; box.querySelector('p').textContent=best.name+' just beat you with '+best.score+'.'; return; }
             btn.disabled=false; msg.textContent=x.j.error||'Could not save that. Try again.';
           }).catch(function(){ btn.disabled=false; msg.textContent='Could not reach the scoreboard. Try again.'; });

@@ -22,8 +22,12 @@
   });
 
   // Today's #1 per game, with a Remove button for names that shouldn't be up there.
-  function renderScores(scores) {
-    var sc = $('scores'); sc.innerHTML = '';
+  function renderScores(scores, allTime) {
+    drawScores('scores', scores, false);
+    if (allTime) drawScores('scoresAll', allTime, true);
+  }
+  function drawScores(id, scores, ever) {
+    var sc = $(id); if (!sc) return; sc.innerHTML = '';
     Object.keys(GAMES).forEach(function (k) {
       var t = scores[k], tr = el('tr');
       tr.appendChild(el('td', null, GAMES[k])); tr.appendChild(el('td', t ? null : 'muted', t ? t.name : 'No score yet')); tr.appendChild(el('td', 'num', t ? fmt(t.score) : ''));
@@ -31,11 +35,11 @@
       if (t) {
         var b = el('button', 'stat-remove', 'Remove'); b.type = 'button';
         b.addEventListener('click', function () {
-          if (!confirm('Remove "' + t.name + '" (' + t.score + ') as today’s #1 in ' + GAMES[k] + '? The next player who scores gets the spot.')) return;
+          if (!confirm(ever ? 'Remove "' + t.name + '" from the all-time board in ' + GAMES[k] + '? All of their scores in this game come off.' : 'Remove "' + t.name + '" (' + t.score + ') as today’s #1 in ' + GAMES[k] + '? The next player who scores gets the spot.')) return;
           b.disabled = true; b.textContent = 'Removing…';
-          fetch(API + '/api/scores/' + k, { method: 'DELETE', headers: { Authorization: 'Bearer ' + KEY } })
+          fetch(API + '/api/scores/' + k + (ever ? '?all=1' : ''), { method: 'DELETE', headers: { Authorization: 'Bearer ' + KEY } })
             .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-            .then(function (x) { if (x.ok) renderScores(x.j.scores || {}); else { b.disabled = false; b.textContent = 'Remove'; alert(x.j.error || 'Could not remove it.'); } })
+            .then(function (x) { if (x.ok) renderScores(x.j.scores || {}, x.j.allTime); else { b.disabled = false; b.textContent = 'Remove'; alert(x.j.error || 'Could not remove it.'); } })
             .catch(function () { b.disabled = false; b.textContent = 'Remove'; alert('Could not reach the server. Try again.'); });
         });
         act.appendChild(b);
@@ -76,7 +80,7 @@
     }
     table('pages', s.pages.map(function (p) { return [p.path === '/' ? '/ (home)' : p.path, p.views]; }), 2, 'No visits counted yet.');
     table('sources', s.sources.map(function (p) { return [p.host, p.visits]; }), 2, 'No outside links yet.');
-    renderScores(s.scores || {});
+    renderScores(s.scores || {}, s.allTime || {});
     $('report').hidden = false;
   }
 })();

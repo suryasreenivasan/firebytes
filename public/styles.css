@@ -272,6 +272,10 @@ footer{border-top:1px solid var(--line);padding:44px 0;background:var(--bg2)}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;font-size:.85rem;color:var(--muted)}
 .foot a:hover{color:var(--ember)}
 .foot > div:last-child{display:flex;gap:20px;flex-wrap:wrap}
+.foot > div:last-child{align-items:center}
+.foot a[href="/games"]{display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;background:linear-gradient(135deg,#ff7a1a,#ff3d2e);color:#fff;font-weight:700;box-shadow:0 0 0 1px rgba(255,140,60,.35),0 6px 18px rgba(255,90,30,.35);transition:transform .15s ease,box-shadow .15s ease}
+.foot a[href="/games"]::before{content:"\1F3AE";font-size:1rem;line-height:1}
+.foot a[href="/games"]:hover{color:#fff;transform:translateY(-2px);box-shadow:0 0 0 1px rgba(255,160,80,.6),0 10px 24px rgba(255,90,30,.5)}
 
 .reveal{opacity:1;transform:none}
 #top .wrap > *{animation:heroIn .9s cubic-bezier(.2,.7,.2,1) both}

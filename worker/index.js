@@ -332,12 +332,20 @@ export class BlogStore extends DurableObject {
       pages: this.sql.exec('SELECT path, SUM(n) AS views FROM views WHERE day >= ? GROUP BY path ORDER BY views DESC LIMIT 25', since).toArray(),
       sources: this.sql.exec('SELECT host, SUM(n) AS visits FROM sources WHERE day >= ? GROUP BY host ORDER BY visits DESC LIMIT 15', since).toArray(),
       scores: this.todayScores(),
+      allTime: this.allTimeScores(),
     };
   }
 
   todayScores() {
     const out = {};
     for (const r of this.sql.exec('SELECT game, score, name FROM scores WHERE day = ?', azToday()).toArray()) out[r.game] = { score: r.score, name: r.name };
+    return out;
+  }
+
+  // The best score ever for each game (the earliest one wins a tie).
+  allTimeScores() {
+    const out = {};
+    for (const r of this.sql.exec('SELECT game, score, name, at FROM scores ORDER BY score DESC, at ASC').toArray()) if (!out[r.game]) out[r.game] = { score: r.score, name: r.name };
     return out;
   }
 
@@ -445,20 +453,24 @@ export class BlogStore extends DurableObject {
       return json(this.statsReport());
     }
 
-    // Today's #1 score for every game.
+    // Today's #1 and the all-time #1 for every game.
     if (request.method === 'GET' && parts[1] === 'scores' && parts.length === 2) {
-      return json({ day: azToday(), scores: this.todayScores() }, 200, { 'Cache-Control': 'public, max-age=10' });
+      return json({ day: azToday(), scores: this.todayScores(), allTime: this.allTimeScores() }, 200, { 'Cache-Control': 'public, max-age=10' });
     }
 
-    // Officers and captains can take down today's #1 for a game (for example, a rude name that got through).
+    // Officers and captains can take down a #1 for a game (for example, a rude name that got through).
+    // Default: today's #1. With ?all=1: the all-time #1, plus any other scores under that same name for the game.
     if (request.method === 'DELETE' && parts[1] === 'scores' && parts[2] && parts.length === 3) {
       const who = await memberFor(request);
       if (!who) return json({ error: 'That posting key is not valid.' }, 401);
       if (!canApprove(who)) return json({ error: 'Only officers and captains can remove scores.' }, 403);
       if (!SCORE_GAMES[parts[2]]) return json({ error: 'Unknown game.' }, 404);
-      this.sql.exec('DELETE FROM scores WHERE day = ? AND game = ?', azToday(), parts[2]);
+      if (url.searchParams.get('all') === '1') {
+        const top = this.allTimeScores()[parts[2]];
+        if (top) this.sql.exec('DELETE FROM scores WHERE game = ? AND name = ?', parts[2], top.name);
+      } else this.sql.exec('DELETE FROM scores WHERE day = ? AND game = ?', azToday(), parts[2]);
       console.log('Score removed for ' + parts[2] + ' by ' + who.id);
-      return json({ ok: true, scores: this.todayScores() });
+      return json({ ok: true, scores: this.todayScores(), allTime: this.allTimeScores() });
     }
 
     // Claim today's #1 for a game: { score, name }. Only accepted if it beats the current #1.
@@ -480,7 +492,7 @@ export class BlogStore extends DurableObject {
       if (cur && cur.score >= score) return json({ error: 'Someone beat that score already today.', best: cur }, 409);
       this.sql.exec('INSERT OR REPLACE INTO scores (day, game, score, name, at) VALUES (?, ?, ?, ?, ?)', day, game, score, checked.name, Date.now());
       if (Math.random() < 0.05) { this.sql.exec('DELETE FROM score_tries WHERE day < ?', day); }
-      return json({ ok: true, best: { score, name: checked.name } });
+      return json({ ok: true, best: { score, name: checked.name }, allTime: this.allTimeScores() });
     }
 
     // Like or unlike a post, anonymously. client is a random id the reader's browser made.
