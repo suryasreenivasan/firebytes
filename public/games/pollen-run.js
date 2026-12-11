@@ -33,8 +33,8 @@
     { px: FX + 4 * u, py: FY + N * T + WALL * 0.2, cells: [{ x: 11, y: 17 }, { x: 12, y: 17 }] },
     { px: FX - WALL * 0.2, py: FY + 4 * u, cells: [{ x: 0, y: 11 }, { x: 0, y: 12 }] }
   ];
-  var PANEL_Y = FY + N * T - 168;
-  var BTN = { undo: { x: W / 2 - 130, y: PANEL_Y + 76, w: 110, h: 32 }, run: { x: W / 2 + 20, y: PANEL_Y + 76, w: 110, h: 32 }, nectar: { x: 4, y: FY + 146, w: SIDE - 8, h: 74 } };
+  var PANEL_LOW = FY + N * T - 136, PANEL_HIGH = FY + 44, PANEL_Y = PANEL_LOW, PANEL_H = 104;
+  var BTN = { undo: { x: W / 2 - 130, y: PANEL_Y + 64, w: 110, h: 32 }, run: { x: W / 2 + 20, y: PANEL_Y + 64, w: 110, h: 32 }, nectar: { x: 4, y: FY + 146, w: SIDE - 8, h: 74 } };
   var fx = Arcade.fx(), bg = null;
 
   // The HIVE's legs: solid cells at its four corners. Everything else under the HIVE is open.
@@ -107,7 +107,28 @@
     var last = d.planCells[d.planCells.length - 1], v = DIRS[k];
     var n = { x: last.x + v[0], y: last.y + v[1] };
     if (!inField(n.x, n.y) || inLeg(n.x, n.y) || d.plan.length >= PLAN_MAX) { d.bump = performance.now(); return; }
-    d.plan.push(k); d.planCells.push(n);
+    d.plan.push(k); d.planCells.push(n); placePanel(d);
+  }
+  // Keep the instructions out of the way: if the path reaches the bottom half, move them to the top
+  function placePanel(d) {
+    var low = d.planCells.some(function (c) { return c.y >= N / 2; }), high = d.planCells.some(function (c) { return c.y < N / 2; });
+    PANEL_Y = low && !(high && d.planCells[d.planCells.length - 1].y < N / 2) ? PANEL_HIGH : PANEL_LOW;
+    BTN.undo.y = BTN.run.y = PANEL_Y + 64;
+  }
+  // Click a square: plan straight moves to it (across first, then up/down; the other way if a hive leg is in the way)
+  function planTo(d, tx, ty) {
+    var last = d.planCells[d.planCells.length - 1];
+    function legs(order) {
+      var x = last.x, y = last.y, ks = [];
+      for (var p = 0; p < 2; p++) {
+        if (order[p] === 'x') while (x !== tx) { x += tx > x ? 1 : -1; if (inLeg(x, y)) return null; ks.push(tx > last.x ? 'right' : 'left'); }
+        else while (y !== ty) { y += ty > y ? 1 : -1; if (inLeg(x, y)) return null; ks.push(ty > last.y ? 'down' : 'up'); }
+      }
+      return ks;
+    }
+    var ks = legs(['x', 'y']) || legs(['y', 'x']);
+    if (!ks || !ks.length) { d.bump = performance.now(); return; }
+    ks.forEach(function (k) { addPlan(d, k); });
   }
   function runAuto(g, d) {
     d.phase = 'auto'; d.clock = 0; d.stopped = !d.plan.length; d.step = 0; d.speed = AUTO_SPEED;   // one move every 0.5 s
@@ -470,7 +491,7 @@
         if (d.stopped) { hold(); break; }
         var hitBot = d.bots.some(function (b) { return same(n, b.cell) || (b.moving && same(n, b.prev)) || b.trail.some(function (c) { return same(n, c); }); });
         // Your own trailing balls are solid too (the last one moves out of the way as you drive)
-        var hitSelf = d.body.slice(1, d.body.length - 1).some(function (c) { return same(n, c); });
+        var hitSelf = d.phase === 'teleop' && d.body.slice(1, d.body.length - 1).some(function (c) { return same(n, c); });   // your programmed auto can drive over its own trail
         if (!inField(n.x, n.y) || inLeg(n.x, n.y) || hitBot || hitSelf) {
           d.bump = performance.now(); fx.burst(cx(h.x) + v[0] * T * 0.5, cy(h.y) + v[1] * T * 0.5, '#ffb020', 8, 120);
           if (d.phase === 'teleop') d.stopped = true;
@@ -604,6 +625,9 @@
         ctx.beginPath(); pc.forEach(function (c, i) { ctx[i ? 'lineTo' : 'moveTo'](cx(c.x), cy(c.y)); }); ctx.stroke(); ctx.setLineDash([]);
         pc.forEach(function (c, i) { if (i) { ctx.fillStyle = underRed(c.x, c.y) ? '#ff4b4b' : flowerAt(c.x, c.y) >= 0 ? '#ff9ad5' : 'rgba(255,138,31,.9)'; ctx.beginPath(); ctx.arc(cx(c.x), cy(c.y), 4, 0, Math.PI * 2); ctx.fill(); } });
         var endC = pc[pc.length - 1]; ctx.strokeStyle = '#ffb020'; ctx.lineWidth = 2; ctx.strokeRect(FX + endC.x * T + 3, FY + endC.y * T + 3, T - 6, T - 6);
+        if (d.phase === 'program' && pc.length > 1) {   // see-through robot where your auto will end
+          ctx.save(); ctx.globalAlpha = 0.45; Arcade.phoenix(ctx, cx(endC.x), cy(endC.y), T * 1.32, angleOf(DIRS[d.plan[d.plan.length - 1]]), 0); ctx.restore();
+        }
       }
       for (var i = d.body.length - 1; i >= 1; i--) {
         var a = d.prev[i] || d.body[i], b = d.body[i];
@@ -695,11 +719,11 @@
       ctx.font = '700 12px "Space Grotesk", Inter, sans-serif'; ctx.fillText(label, W / 2, sby + 16);
       // Programming panel
       if (d.phase === 'program' && g.running) {
-        ctx.fillStyle = 'rgba(10,12,16,.82)'; Arcade.rr(ctx, FX + 50, PANEL_Y, N * T - 100, 120, 12); ctx.fill();
-        ctx.fillStyle = '#ffb020'; ctx.font = '700 15px "Space Grotesk", Inter, sans-serif'; ctx.fillText('PROGRAM YOUR AUTONOMOUS', W / 2, PANEL_Y + 20);
+        ctx.fillStyle = 'rgba(10,12,16,.8)'; Arcade.rr(ctx, FX + 50, PANEL_Y, N * T - 100, PANEL_H, 12); ctx.fill();
+        ctx.fillStyle = '#ffb020'; ctx.font = '700 14px "Space Grotesk", Inter, sans-serif'; ctx.fillText('PROGRAM YOUR AUTO  \u2022  ' + d.plan.length + ' / ' + PLAN_MAX + ' moves', W / 2, PANEL_Y + 18);
         ctx.fillStyle = '#dfe3ea'; ctx.font = '500 12px Inter, sans-serif';
-        ctx.fillText('Each arrow key (or swipe) is one move. Backspace or Undo removes one.', W / 2, PANEL_Y + 42);
-        ctx.fillText('Under the red hive = launch. End in the red zone = park +5. Path: ' + d.plan.length + ' of ' + PLAN_MAX + ' moves (0.5 s each)', W / 2, PANEL_Y + 60);
+        ctx.fillText('Click a square to drive there, or use the arrow keys / swipes for one move at a time.', W / 2, PANEL_Y + 38);
+        ctx.fillText('Under the red hive = launch. End in the red zone = park +5. Backspace or Undo takes a move back.', W / 2, PANEL_Y + 54);
         button(ctx, BTN.undo, 'UNDO', false); button(ctx, BTN.run, 'RUN AUTO', true);
       }
       if (d.phase === 'teleop' && d.stopped && d.clock > TELEOP - 3) { ctx.fillStyle = '#fff'; ctx.font = '700 13px "Space Grotesk", Inter, sans-serif'; ctx.fillText('Your robot now. Press an arrow key to drive.', W / 2, FY + 52); }
@@ -732,7 +756,9 @@
       if (inBtn(BTN.nectar, x, y)) { enterNectar(d, 'red'); return; }
       if (d.phase !== 'program') return;
       if (inBtn(BTN.run, x, y)) runAuto(g, d);
-      else if (inBtn(BTN.undo, x, y) && d.plan.length) { d.plan.pop(); d.planCells.pop(); }
+      else if (inBtn(BTN.undo, x, y)) { if (d.plan.length) { d.plan.pop(); d.planCells.pop(); placePanel(d); } }
+      else if (x >= FX && x < FX + N * T && y >= FY && y < FY + N * T && !(x >= FX + 50 && x <= FX + N * T - 50 && y >= PANEL_Y && y <= PANEL_Y + PANEL_H)) planTo(d, Math.floor((x - FX) / T), Math.floor((y - FY) / T));
+      else if (inBtn(BTN.undo, x, y) && d.plan.length) { d.plan.pop(); d.planCells.pop(); placePanel(d); }
     }
   });
   // Extra keys: N adds NECTAR, Backspace undoes a programmed step
