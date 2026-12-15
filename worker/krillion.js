@@ -175,7 +175,7 @@ async function makePack(store) {
     + '\n\nReturn exactly: {"prompts": [{"topic": "one or two words", "text": "Name a ...", "hint": "..."}]}';
   const head = readJson(await qwen(store.env, system, ask, 1200));
   const prompts = head && Array.isArray(head.prompts) ? head.prompts.filter((q) => q && typeof q.text === 'string').slice(0, 9) : [];
-  if (prompts.length < 7) return null;
+  if (prompts.length < 7) { store.lastPackError = 'prompts: ' + prompts.length; return null; }
   // Step 2: the answers for every prompt, all at once.
   const lists = await Promise.all(prompts.map((q) => qwen(store.env, system,
     'Prompt: ' + q.text + '\nHint: ' + (q.hint || '') + '\n\n' + TIER_GUIDE
@@ -184,7 +184,10 @@ async function makePack(store) {
     + '\n\nReturn exactly: {"a": {"plankton": [], "tooclever": [], "schooler": [], "rare": [], "deepcut": [], "krillion": []}}', 1600)
     .then((t) => { const j = readJson(t); return j && (j.a || j); })));
   const cleaned = cleanPack({ questions: prompts.map((q, i) => ({ ...q, a: lists[i] })) });
-  if (!cleaned) return null;
+  if (!cleaned) {
+    store.lastPackError = 'answers: ' + lists.map((a) => (a && typeof a === 'object' ? TIERS.map((t) => (Array.isArray(a[t]) ? a[t].length : 0)).join('/') : 'none')).join(', ');
+    return null;
+  }
   store.sql.exec('INSERT INTO kr_packs (data, at) VALUES (?, ?)', JSON.stringify(cleaned), Date.now());
   const id = store.sql.exec('SELECT last_insert_rowid() AS id').toArray()[0].id;
   return { id, questions: cleaned };
@@ -204,7 +207,7 @@ async function pack(store, request, url, day) {
     return json({ error: 'busy' }, 429);
   }
   const made = await makePack(store);
-  if (!made) return json({ error: 'no-pack' }, 503);
+  if (!made) return json({ error: 'no-pack', why: store.lastPackError || '' }, 503);
   return json(made);
 }
 
