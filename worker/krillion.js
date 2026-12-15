@@ -20,8 +20,8 @@ export function krillionTables(sql) {
   sql.exec('CREATE TABLE IF NOT EXISTS kr_picks (prompt TEXT NOT NULL, answer TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (prompt, answer))');
   sql.exec('CREATE TABLE IF NOT EXISTS kr_dives (day TEXT NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL)');
   sql.exec('CREATE TABLE IF NOT EXISTS kr_packs (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, at INTEGER NOT NULL)');
-  // Early dives with only a few answers per tier.
-  sql.exec('DELETE FROM kr_packs WHERE length(data) < 3500 OR id <= 3');
+  // The first test dives, written before the answer checks were added.
+  sql.exec('DELETE FROM kr_packs WHERE id <= 3');
   sql.exec('CREATE TABLE IF NOT EXISTS kr_use (day TEXT NOT NULL, ip TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, ip, kind))');
 }
 
