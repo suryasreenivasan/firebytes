@@ -154,8 +154,6 @@ background:repeating-conic-gradient(from 0deg,rgba(255,209,102,.26) 0deg 6deg,rg
 .orb{position:fixed;left:50%;top:38%;width:14px;height:14px;z-index:9;background:#fff4cc;transform:translate(-50%,-50%) scale(0);box-shadow:0 0 0 4px var(--amber),0 0 0 8px #ff9f43,0 0 48px 18px rgba(255,209,102,.6);pointer-events:none}
 .orb.on{animation:orb .75s steps(8) forwards}
 @keyframes orb{0%{transform:translate(-50%,-50%) scale(0)}35%{transform:translate(-50%,-50%) scale(1.5)}55%{transform:translate(-50%,-50%) scale(.9)}100%{transform:translate(-50%,-50%) scale(2.6);opacity:0}}
-#ladder{position:fixed;left:50%;top:clamp(110px,22vh,170px);transform:translateX(-50%);z-index:10;display:flex;flex-direction:column;gap:4px;align-items:center;font-size:clamp(20px,5vw,26px);letter-spacing:4px;color:#2c3e60;pointer-events:none;text-align:center}
-#ladder div.on{color:var(--lc);text-shadow:0 0 12px var(--lc);transform:scale(1.12)}
 #feedback{position:fixed;left:50%;top:clamp(110px,22vh,170px);transform:translateX(-50%);width:min(560px,94vw);z-index:10;text-align:center;pointer-events:none}
 #feedback .icon{height:64px;display:flex;justify-content:center;align-items:flex-end;margin-bottom:22px}
 #feedback .icon .sp{position:relative;animation:bob 1.2s steps(2) infinite;filter:drop-shadow(0 0 10px var(--tc))}
@@ -179,6 +177,10 @@ background:repeating-conic-gradient(from 0deg,rgba(255,209,102,.26) 0deg 6deg,rg
 .flash{position:fixed;inset:0;z-index:30;background:#fff7dc;opacity:0;pointer-events:none}
 .flash.on{animation:flash .7s steps(6) forwards}
 @keyframes flash{0%{opacity:.95}100%{opacity:0}}
+/* The square that sinks when an answer lands */
+.sinker{position:fixed;left:50%;bottom:clamp(40px,9vh,70px);width:22px;height:22px;margin-left:-11px;z-index:11;pointer-events:none;background:var(--sc);
+box-shadow:0 0 0 3px #050914,0 0 0 5px var(--sc),0 0 22px 4px var(--sc);animation:sink 1.3s cubic-bezier(.45,0,.9,.6) forwards}
+@keyframes sink{0%{transform:translateY(-34vh) scale(1.3);opacity:1}100%{transform:translateY(12vh) scale(.6);opacity:0}}
 #fx{position:fixed;inset:0;width:100vw;height:100vh;z-index:12;pointer-events:none}
 .shake{animation:shk .45s steps(6)}
 @keyframes shk{0%,100%{translate:0 0}20%{translate:-5px 3px}40%{translate:5px -3px}60%{translate:-4px -2px}80%{translate:4px 2px}}
@@ -187,7 +189,6 @@ background:repeating-conic-gradient(from 0deg,rgba(255,209,102,.26) 0deg 6deg,rg
 <div class="dim" id="dim"></div>
 <div class="rays" id="rays"></div>
 <div class="orb" id="orb"></div>
-<div id="ladder" class="hide"></div>
 <section id="feedback" class="hide">
   <div class="icon" id="fbIcon"></div>
   <div class="kick" id="fbKick"></div>
@@ -627,16 +628,13 @@ function nudge(){const f=$('field');f.classList.remove('shake');void f.offsetWid
 
 async function endQ(tier,raw){if(phase!=='answering')return;phase='feedback';clearInterval(tick);$('ans').disabled=true;
   show('prompt',0);show('dock',0);show('reject',0);
-  if(TIERS.includes(tier))await ladder(tier);
-  if(big(tier)){setDim(tier,.4);}
-  if(tier==='krillion'){await sleep(350);setDim(tier,.94);const o=$('orb');o.classList.remove('on');void o.offsetWidth;o.classList.add('on');await sleep(800);}
-  else if(big(tier)){await sleep(450);setDim(tier,T[tier].dim);}
+  // The answer sinks right away: a square in the tier's color drops from the answer bar and the robot dives with it.
+  sinkSquare(tier);camT=(score+T[tier].pts)*10;
+  if(big(tier))setDim(tier,T[tier].dim);
   reveal(tier,raw);}
+function sinkSquare(tier){const q=document.createElement('div');q.className='sinker';q.style.setProperty('--sc',T[tier].col);
+  document.body.appendChild(q);setTimeout(()=>q.remove(),1400);}
 
-// The tier list lights up from the top and stops where the answer landed.
-async function ladder(tier){const idx=TIERS.indexOf(tier),L=$('ladder');L.innerHTML='';
-  const rows=TIERS.map(t=>{const d=document.createElement('div');d.textContent=T[t].name+' · '+T[t].pts;d.style.setProperty('--lc',T[t].col);L.appendChild(d);return d;});
-  show('ladder',1);for(let i=0;i<=idx;i++){rows.forEach((r,j)=>r.classList.toggle('on',j===i));await sleep(i===idx?320:140);}show('ladder',0);}
 function setDim(tier,op){const d=$('dim');const tint=T[tier].tint;d.style.background=tint?`radial-gradient(circle at 50% 38%,rgba(${tint},.22) 0,rgba(0,0,0,.5) 32%,#000 80%)`:'#000';d.style.opacity=op;}
 
 function reveal(tier,raw){const info=T[tier];const fb=$('feedback');$('orb').classList.remove('on');
