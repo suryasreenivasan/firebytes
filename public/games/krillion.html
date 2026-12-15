@@ -53,11 +53,15 @@ canvas{image-rendering:pixelated}
 <style>
 #start{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:20px;text-align:center}
 #start .wordmark{font-size:clamp(76px,19vw,124px);color:#0d2942;margin-top:-6vh}
+#moreBtn{font-size:clamp(16px,4.4vw,20px);letter-spacing:3px;padding:10px 16px;color:#cfe6ff;background:rgba(10,20,38,.75);box-shadow:0 0 0 2px var(--abyss),0 0 0 4px #60779f;margin-top:-10px}
+#moreBtn:hover{box-shadow:0 0 0 2px var(--abyss),0 0 0 4px var(--cyan)}
+#moreBtn:disabled{opacity:.7;cursor:wait}
 #startBtn{width:min(480px,92vw);font-size:clamp(22px,6vw,30px);letter-spacing:4px;padding:18px 10px;background:#101d33;box-shadow:0 0 0 3px var(--abyss),0 0 0 6px var(--cyan),0 6px 0 6px #10324a,0 0 28px 0 rgba(77,227,255,.34)}
 </style>
 <section id="start">
   <h1 class="wordmark">KRILLION</h1>
   <button class="btn" id="startBtn">▼ START DESCEND ▼</button>
+  <button class="btn" id="moreBtn">KEEP DIVING ∞ · NEW TECH PROMPTS</button>
 </section>
 
 <!-- HUD -->
@@ -86,6 +90,8 @@ canvas{image-rendering:pixelated}
 #prompt .round{font-size:13px;letter-spacing:3.2px;color:var(--pink);text-transform:uppercase;margin-bottom:10px}
 #prompt .text{font-size:clamp(28px,7vw,36px);line-height:1.08;letter-spacing:1px;color:#fff;margin-bottom:12px}
 #prompt .hint{font-size:13px;letter-spacing:2px;line-height:1.6;color:var(--drift);text-transform:uppercase}
+#prompt .cd{font-size:15px;letter-spacing:2.4px;color:var(--cyan);text-transform:uppercase;margin-top:10px}
+#prompt .cd b{font-weight:400;font-size:24px;color:#fff;margin-left:6px;text-shadow:0 0 10px var(--cyan)}
 #prompt.in{animation:cardin .42s cubic-bezier(.22,1,.36,1)}
 @keyframes cardin{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}
 #prompt .sweep{position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 34%,rgba(77,227,255,.16) 47%,rgba(232,241,255,.28) 50%,rgba(77,227,255,.16) 53%,transparent 66%);background-size:300% 100%;background-position:150% 0;opacity:0}
@@ -97,6 +103,7 @@ canvas{image-rendering:pixelated}
   <div class="round" id="qRound">SIGNAL 1 / 7</div>
   <div class="text" id="qText"></div>
   <div class="hint" id="qHint"></div>
+  <div class="cd hide" id="qCd"></div>
 </section>
 
 <!-- Answer dock + reject note -->
@@ -117,6 +124,10 @@ canvas{image-rendering:pixelated}
 #sendBtn{--pfb:#ff5d8f;--pfbg:#ff5d8f;font-size:22px;letter-spacing:1px;text-transform:none;color:#2a0614;padding:10px 16px 8px}
 #reject{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(clamp(28px,7vh,58px) + 74px);width:min(370px,86vw);z-index:7;border:1px solid var(--orange);background:rgba(20,12,4,.88);color:var(--orange);font-size:16px;letter-spacing:1.2px;line-height:1.5;text-align:center;padding:8px 12px}
 #reject button{font-family:inherit;font-size:15px;letter-spacing:2px;color:#ffd9b0;background:none;border:0;border-bottom:1px solid #ffd9b0;cursor:pointer;margin-left:6px;text-transform:uppercase}
+#reject.fix{border-color:var(--cyan);color:var(--cyan);background:rgba(4,16,26,.92)}
+#reject.wait{border-color:#60779f;color:#cfe6ff;background:rgba(6,12,24,.9)}
+#reject.wait #rjText::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:dots 1s steps(4) infinite}
+@keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 #reject.pop{animation:rj .25s steps(3)}
 @keyframes rj{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 </style>
@@ -140,6 +151,8 @@ background:repeating-conic-gradient(from 0deg,rgba(255,209,102,.26) 0deg 6deg,rg
 .orb{position:fixed;left:50%;top:38%;width:14px;height:14px;z-index:9;background:#fff4cc;transform:translate(-50%,-50%) scale(0);box-shadow:0 0 0 4px var(--amber),0 0 0 8px #ff9f43,0 0 48px 18px rgba(255,209,102,.6);pointer-events:none}
 .orb.on{animation:orb .75s steps(8) forwards}
 @keyframes orb{0%{transform:translate(-50%,-50%) scale(0)}35%{transform:translate(-50%,-50%) scale(1.5)}55%{transform:translate(-50%,-50%) scale(.9)}100%{transform:translate(-50%,-50%) scale(2.6);opacity:0}}
+#ladder{position:fixed;left:50%;top:clamp(110px,22vh,170px);transform:translateX(-50%);z-index:10;display:flex;flex-direction:column;gap:4px;align-items:center;font-size:clamp(20px,5vw,26px);letter-spacing:4px;color:#2c3e60;pointer-events:none;text-align:center}
+#ladder div.on{color:var(--lc);text-shadow:0 0 12px var(--lc);transform:scale(1.12)}
 #feedback{position:fixed;left:50%;top:clamp(110px,22vh,170px);transform:translateX(-50%);width:min(560px,94vw);z-index:10;text-align:center;pointer-events:none}
 #feedback .icon{height:64px;display:flex;justify-content:center;align-items:flex-end;margin-bottom:22px}
 #feedback .icon .sp{position:relative;animation:bob 1.2s steps(2) infinite;filter:drop-shadow(0 0 10px var(--tc))}
@@ -173,6 +186,7 @@ background:repeating-conic-gradient(from 0deg,rgba(255,209,102,.26) 0deg 6deg,rg
 <div class="dim" id="dim"></div>
 <div class="rays" id="rays"></div>
 <div class="orb" id="orb"></div>
+<div id="ladder" class="hide"></div>
 <section id="feedback" class="hide">
   <div class="icon" id="fbIcon"></div>
   <div class="kick" id="fbKick"></div>
@@ -218,6 +232,14 @@ background:repeating-conic-gradient(from 0deg,rgba(255,209,102,.26) 0deg 6deg,rg
 .ans-row .q b{display:block;font-weight:400;font-size:22px;letter-spacing:.6px;color:var(--foam);text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ans-row .t{font-size:14px;letter-spacing:2px;text-align:right;line-height:1.1}
 .ans-row .t b{display:block;font-weight:400;font-size:22px;letter-spacing:.6px}
+.r-better{text-align:center;font-size:clamp(18px,4.6vw,22px);letter-spacing:3px;color:var(--amber);text-shadow:0 0 12px rgba(255,209,102,.35);min-height:24px;margin:-4px 0}
+.r-log{text-align:center;font-size:15px;letter-spacing:2.4px;color:var(--drift);text-transform:uppercase;line-height:1.7;min-height:20px}
+.ans-row{cursor:pointer}
+.ans-row:hover{background:rgba(77,227,255,.05)}
+.ans-row .who{display:block;font-size:12px;letter-spacing:1.4px;color:var(--drift);margin-top:3px}
+.catch{padding:4px 4px 12px 56px;font-size:16px;line-height:1.5;color:#b7c6de;border-bottom:1px solid var(--hair)}
+.catch div{margin-bottom:3px}
+.catch b{font-weight:400;letter-spacing:2px;margin-right:6px}
 .r-btns{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:4px}
 .r-btns .btn{font-size:20px;padding:12px 18px;background:#101d33;box-shadow:0 0 0 3px var(--abyss),0 0 0 6px var(--rc,var(--cyan)),0 0 20px 0 color-mix(in srgb,var(--rc,var(--cyan)) 30%,transparent)}
 </style>
@@ -226,16 +248,19 @@ background:repeating-conic-gradient(from 0deg,rgba(255,209,102,.26) 0deg 6deg,rg
     <div class="wordmark">KRILLION</div>
     <div class="r-hero pf">
       <div class="wm">KRILLION</div>
-      <div class="r-tx">Transmission · Robotics</div>
+      <div class="r-tx" id="rTx">Transmission · Robotics</div>
       <div class="r-row">
         <div><div class="r-lbl">Score</div><div class="r-score"><span id="rScore">0</span><small>/700</small></div></div>
         <div class="r-depth"><div class="r-lbl">Depth</div><strong id="rDepth">0 m</strong><em id="rZone"></em></div>
       </div>
     </div>
+    <div class="r-better" id="rBetter"></div>
     <div class="r-panel pf"><h3>Dive log · deeper = rarer</h3><div class="log" id="log"></div></div>
-    <div class="r-panel pf"><h3>Your answers</h3><div id="rList"></div></div>
+    <div class="r-panel pf"><h3>The catch · tap a round for every answer</h3><div id="rList"></div></div>
+    <div class="r-log" id="rLog"></div>
     <div class="r-btns">
       <button class="btn" id="copyBtn" style="--rc:var(--pink)">Copy results</button>
+      <button class="btn" id="moreBtn2" style="--rc:var(--amber)">Keep diving ∞</button>
       <button class="btn" id="againBtn">▼ Dive again</button>
     </div>
   </div>
@@ -437,20 +462,26 @@ const QUESTIONS=[
   krillion:["strain wave gear", "cycloidal drive", "cycloidal gearbox", "flexure", "series elastic actuator", "quadrature encoder", "optocoupler", "slip clutch", "artificial muscle", "mckibben muscle", "shape memory alloy", "nitinol", "electroactive polymer", "piezo actuator", "voice coil", "voice coil actuator", "capstan drive", "bowden cable", "tendon", "tendons", "flywheel", "duct tape", "loctite", "thread locker", "hot glue", "velcro", "xt60", "anderson connector", "anderson powerpole", "wago", "six bar", "pawl", "idler", "surgical tubing"]}}
 ];
 
+/* ---------- Which dive: today's robotics dive, or extra tech dives written by Qwen ---------- */
+let QS=QUESTIONS,MODE='daily',PACK=null,nextPack=null;
+const API=window.FB_API||'https://firebytes.suryasreenivasan0.workers.dev';
+
 /* ---------- Grading (whole-word, typo tolerant) ---------- */
 const norm=s=>s.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9+#]+/g,' ').trim();
 function lev(a,b){const m=a.length,n=b.length;const d=Array.from({length:m+1},(_,i)=>[i]);for(let j=1;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n];}
-function grade(qi,raw){
-  const a=norm(raw);if(!a)return'timeout';
-  let best=null;const q=QUESTIONS[qi].a;
-  for(const t of [...TIERS].reverse()){for(const alias of q[t]){const n=norm(alias);let hit=false;
-    if(a===n)hit=true;
-    else if(n.length>=3&&(' '+a+' ').includes(' '+n+' '))hit=true;
-    else if(a.length>=4&&(' '+n+' ').includes(' '+a+' '))hit=true;
-    else if(n.length>=5&&Math.abs(n.length-a.length)<=2&&lev(a,n)<=(n.length>=9?2:1))hit=true;
-    if(hit){const sc=(a===n?1000:0)+n.length;if(!best||sc>best.sc)best={t,sc};}}}
-  return best?best.t:'none';
+// Returns {t: tier, alias, kind} where kind is exact, word (one contains the other) or typo; null if nothing matched.
+function grade(q,raw){
+  const a=norm(raw);if(!a)return null;
+  let best=null;
+  for(const t of [...TIERS].reverse()){for(const alias of (q.a[t]||[])){const n=norm(alias);let kind=null;
+    if(a===n)kind='exact';
+    else if(n.length>=3&&(' '+a+' ').includes(' '+n+' '))kind='word';
+    else if(a.length>=4&&(' '+n+' ').includes(' '+a+' '))kind='word';
+    else if(n.length>=5&&Math.abs(n.length-a.length)<=2&&lev(a,n)<=(n.length>=9?2:1))kind='typo';
+    if(kind){const sc=(kind==='exact'?1000:kind==='word'?500:0)+n.length;if(!best||sc>best.sc)best={t,alias:n,kind,sc};}}}
+  return best;
 }
+const nice=s=>s.replace(/(^|\s)([a-z])/g,(m,a,b)=>a+b.toUpperCase());
 function zoneName(d){return d<1000?'SUNLIGHT ZONE':d<3000?'TWILIGHT ZONE':d<5500?'MIDNIGHT ZONE':d<7000?'THE ABYSS':'THE TRENCH';}
 
 /* ---------- Depth notes along the dive (original lines) ---------- */
@@ -532,7 +563,8 @@ function loop(t){cam+=(camT-cam)*.035;drawWorld(t);drawFx();
 
 /* ---------- Game ---------- */
 const DUR=25;
-let qi=0,score=0,results=[],timeLeft=DUR,tick=null,phase='start',sparkTimer=null,tries=0;
+let qi=0,score=0,results=[],timeLeft=DUR,tick=null,phase='start',sparkTimer=null,tries=0,pendingFix=null,cdTok=0;
+const aiCache={};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const show=(id,on)=>$(id).classList.toggle('hide',!on);
 (function(){const p=$('prog');for(let i=0;i<7;i++)p.appendChild(document.createElement('i'));})();
@@ -540,34 +572,66 @@ const show=(id,on)=>$(id).classList.toggle('hide',!on);
 function startGame(){qi=0;score=0;results=[];$('hScore').textContent='0';show('notes',1);
   show('start',0);show('results',0);show('hud',1);show('sub',1);gameOn=true;camT=0;renderQ();}
 
-function renderQ(){const q=QUESTIONS[qi];phase='answering';tries=0;
+function renderQ(){const q=QS[qi];phase='countdown';tries=0;pendingFix=null;
   [...$('prog').children].forEach((e,i)=>{e.className=i<qi?'done':i===qi?'cur':'';});
-  $('hSig').textContent=`SIGNAL ${qi+1}/7`;$('qRound').textContent=`Signal ${qi+1} / 7`;
-  $('qText').textContent=q.text;$('qHint').textContent='Hint: '+q.hint;
+  $('hSig').textContent=`SIGNAL ${qi+1}/7`+(MODE==='more'?' · ∞':'');$('qRound').textContent=`Signal ${qi+1} / 7`+(MODE==='more'?` · Dive ∞ #${PACK}`:'');
+  $('qText').textContent=q.text;$('qHint').textContent=q.hint?'Hint: '+q.hint:'▼ rarer answers sink deeper ▼';
   const pr=$('prompt');show('prompt',1);pr.classList.remove('in');void pr.offsetWidth;pr.classList.add('in');
   show('dock',1);show('reject',0);show('feedback',0);show('nextBtn',0);
-  $('ans').value='';$('ans').disabled=false;setTimeout(()=>$('ans').focus(),60);
+  $('ans').value='';$('ans').disabled=true;
   timeLeft=DUR;paintTimer();clearInterval(tick);
-  tick=setInterval(()=>{timeLeft=Math.max(0,timeLeft-.1);paintTimer();if(timeLeft<=0)endQ('timeout','');},100);}
+  // Like the real game: a short countdown while the robot descends, then the clock starts.
+  const tok=++cdTok;let n=3;const cd=$('qCd');cd.innerHTML='descending · the clock starts in <b>3</b>';show('qCd',1);
+  const step=()=>{if(tok!==cdTok||phase!=='countdown')return;n--;
+    if(n>0){cd.querySelector('b').textContent=n;setTimeout(step,800);}
+    else{show('qCd',0);phase='answering';$('ans').disabled=false;$('ans').focus();startClock();}};
+  setTimeout(step,800);}
+function startClock(){clearInterval(tick);tick=setInterval(()=>{timeLeft=Math.max(0,timeLeft-.1);paintTimer();if(timeLeft<=0)endQ('timeout','');},100);}
 
 function paintTimer(){const p=timeLeft/DUR,col=timeLeft<5?'#ff5d8f':timeLeft<10?'#ffd166':'#4de3ff';
   const r=$('ring');r.style.setProperty('--p',p);r.style.setProperty('--rc',col);r.classList.toggle('danger',timeLeft<5);
   $('tNum').textContent=Math.ceil(timeLeft);$('tBar').style.width=(p*100)+'%';$('field').style.setProperty('--rc',col);}
 
-function submit(){if(phase!=='answering')return;const raw=$('ans').value.trim();
+// A note above the answer bar. cls: '' (no echo), 'fix' (spelling fix) or 'wait' (checking).
+function say(cls,text,skip){const rj=$('reject');rj.className=cls;$('rjText').textContent=text;show('skipBtn',skip);rj.classList.remove('pop');void rj.offsetWidth;rj.classList.add('pop');}
+function offerFix(raw,text,tier){pendingFix={text,tier};say('fix',`“${raw}” → corrects to “${text}” · send again to confirm, or edit`,false);
+  const i=$('ans');i.value=text;i.focus();i.setSelectionRange(text.length,text.length);}
+async function submit(){if(phase!=='answering')return;const raw=$('ans').value.trim();
   if(!raw){nudge();return;}
-  const tier=grade(qi,raw);
-  if(tier==='none'){tries++;$('rjText').textContent=`“${raw}” isn't on the sonar. Check the hint or try another answer.`;const rj=$('reject');show('reject',1);rj.classList.remove('pop');void rj.offsetWidth;rj.classList.add('pop');$('ans').value='';nudge();$('ans').focus();return;}
-  endQ(tier,raw);}
+  if(pendingFix&&norm(raw)===norm(pendingFix.text)){const f=pendingFix;pendingFix=null;endQ(f.tier,f.text);return;}
+  pendingFix=null;
+  const q=QS[qi],g=grade(q,raw);
+  if(g&&g.kind!=='typo'){endQ(g.t,raw);return;}
+  if(g){offerFix(raw,nice(g.alias),g.t);return;}
+  // Not on our lists: the team server asks Qwen, with Wikipedia for facts. The clock waits while it checks.
+  phase='checking';clearInterval(tick);$('ans').disabled=true;say('wait',`checking “${raw}” in the deep`,false);
+  const res=await aiCheck(q,raw);
+  if(phase!=='checking')return;
+  phase='answering';$('ans').disabled=false;
+  if(res&&res.valid){endQ(TIERS.includes(res.tier)?res.tier:'schooler',res.canonical||raw);return;}
+  tries++;
+  if(res)say('',`“${raw}”: no echo. try again`+(res.why?` · ${res.why}`:''),true);
+  else say('',`“${raw}” isn't on the sonar. Check the hint or try another answer.`,true);
+  $('ans').value='';nudge();$('ans').focus();startClock();}
+async function aiCheck(q,raw){const k=q.text+'|'+norm(raw);if(aiCache[k])return aiCache[k];
+  const ex={};for(const t of TIERS)ex[t]=(q.a[t]||[]).slice(0,8);
+  try{const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),20000);
+    const r=await fetch(API+'/api/krillion/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:q.text,hint:q.hint,answer:raw,examples:ex}),signal:ctl.signal});
+    clearTimeout(to);if(!r.ok)return null;const j=await r.json();if(typeof j.valid!=='boolean')return null;aiCache[k]=j;return j;}catch(e){return null;}}
 function nudge(){const f=$('field');f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');}
 
 async function endQ(tier,raw){if(phase!=='answering')return;phase='feedback';clearInterval(tick);$('ans').disabled=true;
   show('prompt',0);show('dock',0);show('reject',0);
+  if(TIERS.includes(tier))await ladder(tier);
   if(big(tier)){setDim(tier,.4);}
   if(tier==='krillion'){await sleep(350);setDim(tier,.94);const o=$('orb');o.classList.remove('on');void o.offsetWidth;o.classList.add('on');await sleep(800);}
   else if(big(tier)){await sleep(450);setDim(tier,T[tier].dim);}
   reveal(tier,raw);}
 
+// The tier list lights up from the top and stops where the answer landed.
+async function ladder(tier){const idx=TIERS.indexOf(tier),L=$('ladder');L.innerHTML='';
+  const rows=TIERS.map(t=>{const d=document.createElement('div');d.textContent=T[t].name+' · '+T[t].pts;d.style.setProperty('--lc',T[t].col);L.appendChild(d);return d;});
+  show('ladder',1);for(let i=0;i<=idx;i++){rows.forEach((r,j)=>r.classList.toggle('on',j===i));await sleep(i===idx?320:140);}show('ladder',0);}
 function setDim(tier,op){const d=$('dim');const tint=T[tier].tint;d.style.background=tint?`radial-gradient(circle at 50% 38%,rgba(${tint},.22) 0,rgba(0,0,0,.5) 32%,#000 80%)`:'#000';d.style.opacity=op;}
 
 function reveal(tier,raw){const info=T[tier];const fb=$('feedback');$('orb').classList.remove('on');
@@ -580,9 +644,9 @@ function reveal(tier,raw){const info=T[tier];const fb=$('feedback');$('orb').cla
   $('fbKick').textContent=tier==='krillion'?'ONE IN A':'';
   const tt=$('fbTier');tt.innerHTML='';[...info.name].forEach((ch,i)=>{const s=document.createElement('span');s.textContent=ch===' '?' ':ch;s.style.animationDelay=(i*.06)+'s'+(tier==='krillion'?`,${.6+i*.08}s`:'');tt.appendChild(s);});
   $('fbAns').textContent=raw?`“${raw}”`:'—';
-  const pts=info.pts;score+=pts;countUp($('fbPts'),pts,tier==='krillion'?900:600,0,'+',' echoes');countUp($('hScore'),score,800,score-pts,'','');
+  const pts=info.pts;score+=pts;countUp($('fbPts'),pts,tier==='krillion'?900:600,0,'+',pts?` PTS · sink ${pts*10}m`:' PTS');countUp($('hScore'),score,800,score-pts,'','');
   $('fbQuip').textContent=info.quip+(tries&&pts?` (${tries+1} tries)`:'');
-  results.push({q:QUESTIONS[qi].text,a:raw||'—',tier,pts});
+  results.push({q:QS[qi].text,a:raw||'—',tier,pts,qn:qi});
   camT=score*10;
   const cx=FW/2,cy=FH*.3;
   if(tier==='krillion'){const f=$('flash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on');$('rays').classList.add('on');
@@ -617,13 +681,52 @@ function finish(){phase='done';gameOn=false;show('hud',0);show('sub',0);show('no
   for(const r of results){const row=document.createElement('div');row.className='ans-row';const ic=document.createElement('div');ic.className='ic';ic.appendChild(spriteEl(SPR[r.tier]?r.tier:'miss',r.tier==='krillion'?1.8:2));row.appendChild(ic);
     const q=document.createElement('div');q.className='q';q.textContent=r.q;const b=document.createElement('b');b.textContent=r.a;q.prepend(b);row.appendChild(q);
     const t=document.createElement('div');t.className='t';t.style.color=T[r.tier].col;t.textContent=T[r.tier].name;const p=document.createElement('b');p.textContent='+'+r.pts;t.appendChild(p);row.appendChild(t);R.appendChild(row);}
-  $('copyBtn').textContent='Copy results';show('results',1);$('results').scrollTop=0;}
+  $('copyBtn').textContent='Copy results';show('results',1);$('results').scrollTop=0;
+  $('rTx').textContent=MODE==='more'?`Transmission · Tech ∞ #${PACK}`:'Transmission · Robotics';
+  $('againBtn').textContent=MODE==='more'?'▼ Robotics dive':'▼ Dive again';
+  theCatch();postDive();logbook();if(!nextPack)nextPack=fetchPack();}
 
-async function copyResults(){const d=score*10;const txt=`KRILLION · Robotics\n${results.map(r=>T[r.tier].emoji).join('')}\n${score}/700 · ${d.toLocaleString()} m (${zoneName(d)})`;
+// Tap a round to see every answer we know for it, by tier.
+function theCatch(){const rows=[...$('rList').querySelectorAll('.ans-row')];
+  rows.forEach((row,i)=>{const r=results[i],q=QS[r.qn];const w=document.createElement('span');w.className='who';row.querySelector('.q').appendChild(w);
+    row.onclick=()=>{const open=row.nextElementSibling&&row.nextElementSibling.classList.contains('catch');if(open){row.nextElementSibling.remove();return;}
+      const c=document.createElement('div');c.className='catch';
+      for(const t of [...TIERS].reverse()){const list=(q.a[t]||[]).slice(0,14);if(!list.length)continue;const d=document.createElement('div');const b=document.createElement('b');b.style.color=T[t].col;b.textContent=T[t].name;d.appendChild(b);d.appendChild(document.createTextNode(list.map(nice).join(', ')));c.appendChild(d);}
+      row.after(c);};});}
+
+// Counts this dive on the team server: how many others picked each answer, and how today's divers compare.
+async function postDive(){const box=$('rBetter');box.textContent='';
+  try{const r=await fetch(API+'/api/krillion/dive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({daily:MODE==='daily',score,picks:results.map(r=>({prompt:r.q,answer:r.pts?r.a:''}))})});
+    const j=await r.json();
+    if(MODE==='daily')box.textContent=j.players?`BETTER THAN ${j.better}% OF TODAY'S DIVERS`:"YOU'RE TODAY'S FIRST DIVER";
+    const whos=$('rList').querySelectorAll('.ans-row .who');
+    (j.counts||[]).forEach((n,i)=>{if(whos[i]&&results[i].pts)whos[i].textContent=n?`${n.toLocaleString()} other player${n===1?'':'s'} chose this`:'nobody else has said this yet';});}catch(e){}}
+
+// Your record on this device (today's robotics dive only, first finish of each day).
+function azDay(){return new Date().toLocaleDateString('en-CA',{timeZone:'America/Phoenix'});}
+function logbook(){let L={};try{L=JSON.parse(localStorage.getItem('kr_log')||'{}')}catch(e){}
+  const day=azDay();
+  if(MODE==='daily'&&L.last!==day){L.last=day;L.played=(L.played||0)+1;L.total=(L.total||0)+score;L.best=Math.max(L.best||0,score);try{localStorage.setItem('kr_log',JSON.stringify(L))}catch(e){}}
+  $('rLog').textContent=L.played?`Logbook · played ${L.played} · avg ${Math.round(L.total/L.played)} · best ${L.best}`:'';}
+
+/* ---------- Keep diving: extra 7-prompt tech dives written by Qwen ---------- */
+function seenPacks(){try{return JSON.parse(localStorage.getItem('kr_seen')||'[]')}catch(e){return[]}}
+function fetchPack(){return fetch(API+'/api/krillion/pack?seen='+seenPacks().slice(-300).join(','),{cache:'no-store'}).then(r=>r.ok?r.json():null)
+  .then(j=>j&&Array.isArray(j.questions)&&j.questions.length===7?j:null).catch(()=>null);}
+async function keepDiving(btn){if(btn.disabled)return;const label=btn.textContent;btn.disabled=true;btn.textContent='Qwen is writing a new dive…';
+  let p=await (nextPack||fetchPack());nextPack=null;
+  if(p&&seenPacks().includes(p.id)&&!p.replay)p=await fetchPack();
+  btn.disabled=false;btn.textContent=label;
+  if(!p){btn.textContent='No signal down there. Try again';setTimeout(()=>{btn.textContent=label;},2600);return;}
+  const s=seenPacks();if(!s.includes(p.id))s.push(p.id);try{localStorage.setItem('kr_seen',JSON.stringify(s))}catch(e){}
+  QS=p.questions;MODE='more';PACK=p.id;show('results',0);[...$('prog').children].forEach(e=>e.className='');startGame();
+  nextPack=fetchPack();}
+
+async function copyResults(){const d=score*10;const txt=`KRILLION · ${MODE==='more'?'Tech ∞ #'+PACK:'Robotics'}\n${results.map(r=>T[r.tier].emoji).join('')}\n${score}/700 · ${d.toLocaleString()} m (${zoneName(d)})`;
   try{await navigator.clipboard.writeText(txt);$('copyBtn').textContent='Copied!';}catch(e){$('copyBtn').textContent='Copy blocked';}}
-function again(){show('results',0);[...$('prog').children].forEach(e=>e.className='');startGame();}
+function again(){QS=QUESTIONS;MODE='daily';PACK=null;show('results',0);[...$('prog').children].forEach(e=>e.className='');startGame();}
 
-$('startBtn').onclick=startGame;$('sendBtn').onclick=submit;$('skipBtn').onclick=()=>endQ('skip','');$('nextBtn').onclick=next;$('againBtn').onclick=again;$('copyBtn').onclick=copyResults;
+$('startBtn').onclick=startGame;$('moreBtn').onclick=()=>keepDiving($('moreBtn'));$('moreBtn2').onclick=()=>keepDiving($('moreBtn2'));$('sendBtn').onclick=submit;$('skipBtn').onclick=()=>endQ('skip','');$('nextBtn').onclick=next;$('againBtn').onclick=again;$('copyBtn').onclick=copyResults;
 $('ans').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit();}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&phase==='next'){e.preventDefault();next();}});
 paintSub();requestAnimationFrame(loop);
@@ -660,6 +763,7 @@ paintSub();requestAnimationFrame(loop);
     if(open && !shown){ shown=true; offer(); } else if(!open){ shown=false; var o=document.getElementById('fbHs'); if(o) o.remove(); }
   }).observe(res,{attributes:true,attributeFilter:['class']});
   function offer(){
+    if(typeof MODE!=='undefined'&&MODE!=='daily') return;
     var mine=typeof score==='number'?score:0; if(!(mine>0)) return;
     load().then(function(){
       if(best && best.score>=mine) return;

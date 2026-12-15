@@ -12,6 +12,8 @@ import BUILT_IN from '../public/data/posts.json';
 import MEMBERS from '../public/data/members.json';
 // Website updates to tell the team about. Each one is emailed once (see notifyDue).
 import UPDATES from '../public/data/updates.json';
+// Krillion: Qwen + Wikipedia answer checks, extra tech dives, answer counts.
+import { krillionTables, handleKrillion } from './krillion.js';
 
 const TAKEN_DOWN = ['2026-12-20-what-instagram-has-done-for-our-outreach'];
 
@@ -289,6 +291,7 @@ export class BlogStore extends DurableObject {
     // Today's #1 score for each game (Arizona day), with the name the player picked.
     this.sql.exec('CREATE TABLE IF NOT EXISTS scores (day TEXT NOT NULL, game TEXT NOT NULL, score INTEGER NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (day, game))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS score_tries (day TEXT NOT NULL, ip TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, ip))');
+    krillionTables(this.sql);
   }
 
   async countVisit(request) {
@@ -452,6 +455,9 @@ export class BlogStore extends DurableObject {
       if (!canApprove(who)) return json({ error: 'Only officers and captains can see site stats.' }, 403);
       return json(this.statsReport());
     }
+
+    const kr = await handleKrillion(this, request, url, parts, azToday());
+    if (kr) return kr;
 
     // Today's #1 and the all-time #1 for every game.
     if (request.method === 'GET' && parts[1] === 'scores' && parts.length === 2) {
