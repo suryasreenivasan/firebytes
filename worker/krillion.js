@@ -151,10 +151,10 @@ function cleanPack(p) {
     if (!q || typeof q.text !== 'string' || !q.a || typeof q.a !== 'object') continue;
     const a = {}; let total = 0; const seen = new Set();
     for (const t of TIERS) {
-      a[t] = (Array.isArray(q.a[t]) ? q.a[t] : []).map((x) => norm(x)).filter((x) => x && x.length <= 40 && !seen.has(x) && seen.add(x)).slice(0, 40);
+      a[t] = (Array.isArray(q.a[t]) ? q.a[t] : []).map((x) => norm(typeof x === 'string' ? x : x && typeof x === 'object' ? Object.values(x).find((v) => typeof v === 'string') : '')).filter((x) => x && x.length <= 40 && !seen.has(x) && seen.add(x)).slice(0, 40);
       total += a[t].length;
     }
-    if (total < 30 || !a.plankton.length || !a.krillion.length) continue;
+    if (total < 24 || !a.plankton.length || !a.krillion.length) continue;
     out.push({ topic: String(q.topic || 'Tech').slice(0, 24), text: q.text.trim().slice(0, 90), hint: String(q.hint || '').trim().slice(0, 110), a });
     if (out.length === 7) break;
   }
@@ -185,7 +185,7 @@ async function makePack(store) {
     .then((t) => { const j = readJson(t); return j && (j.a || j); })));
   const cleaned = cleanPack({ questions: prompts.map((q, i) => ({ ...q, a: lists[i] })) });
   if (!cleaned) {
-    store.lastPackError = 'answers: ' + lists.map((a) => (a && typeof a === 'object' ? TIERS.map((t) => (Array.isArray(a[t]) ? a[t].length : 0)).join('/') : 'none')).join(', ');
+    store.lastPackError = 'sample: ' + JSON.stringify(lists[0]).slice(0, 300) + ' answers: ' + lists.map((a) => (a && typeof a === 'object' ? TIERS.map((t) => (Array.isArray(a[t]) ? a[t].length : 0)).join('/') : 'none')).join(', ');
     return null;
   }
   store.sql.exec('INSERT INTO kr_packs (data, at) VALUES (?, ?)', JSON.stringify(cleaned), Date.now());
