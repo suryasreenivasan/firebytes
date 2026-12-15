@@ -20,6 +20,8 @@ export function krillionTables(sql) {
   sql.exec('CREATE TABLE IF NOT EXISTS kr_picks (prompt TEXT NOT NULL, answer TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (prompt, answer))');
   sql.exec('CREATE TABLE IF NOT EXISTS kr_dives (day TEXT NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL)');
   sql.exec('CREATE TABLE IF NOT EXISTS kr_packs (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, at INTEGER NOT NULL)');
+  // Early dives with only a few answers per tier.
+  sql.exec('DELETE FROM kr_packs WHERE length(data) < 3500');
   sql.exec('CREATE TABLE IF NOT EXISTS kr_use (day TEXT NOT NULL, ip TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, ip, kind))');
 }
 
@@ -152,7 +154,7 @@ function cleanPack(p) {
       a[t] = (Array.isArray(q.a[t]) ? q.a[t] : []).map((x) => norm(x)).filter((x) => x && x.length <= 40 && !seen.has(x) && seen.add(x)).slice(0, 40);
       total += a[t].length;
     }
-    if (total < 18 || !a.plankton.length || !a.krillion.length) continue;
+    if (total < 30 || !a.plankton.length || !a.krillion.length) continue;
     out.push({ topic: String(q.topic || 'Tech').slice(0, 24), text: q.text.trim().slice(0, 90), hint: String(q.hint || '').trim().slice(0, 110), a });
     if (out.length === 7) break;
   }
@@ -163,23 +165,29 @@ async function makePack(store) {
   const recent = store.sql.exec('SELECT data FROM kr_packs ORDER BY id DESC LIMIT 12').toArray()
     .flatMap((r) => { try { return JSON.parse(r.data).map((q) => q.text); } catch { return []; } });
   const system = 'You write prompts for Krillion, a trivia game where players have 25 seconds to name one thing that fits a prompt, and rarer correct answers score more. Reply with JSON only.';
-  const user = 'Write 7 new prompts. Every prompt must be about technology: robotics, engineering, computers, programming, electronics, the internet, space technology, '
-    + 'inventions, gadgets, video game hardware, famous engineers, or similar. Mix the subjects so no two prompts are about the same thing. Each prompt starts with "Name a" '
-    + 'or "Name an" and must have many correct answers, from ones everyone knows to ones only experts know. Keep each prompt under 70 characters. '
-    + 'Give a hint under 90 characters that says what counts.\n\n' + TIER_GUIDE
-    + '\n\nFor each prompt list correct answers in every tier: about 8 plankton, 10 tooclever, 12 schooler, 14 rare, 12 deepcut, 8 krillion. Answers are short and lowercase. '
-    + 'Only list answers that are definitely correct.'
+  // Step 1: seven prompts.
+  const ask = 'Write 7 new Krillion prompts, all about technology: robotics, engineering, computers, programming, electronics, the internet, space technology, '
+    + 'inventions, gadgets, video game hardware, famous engineers and similar. Use 7 different subjects. Make them specific and a little playful, with a twist, '
+    + 'like "Name a robot from a movie", "Name something with a circuit board inside", "Name a programming language named after a person or thing", '
+    + '"Name a company that has built a rocket", "Name a gadget that was popular before 2005". Each must have dozens of correct answers, from obvious to obscure. '
+    + 'Each starts with "Name a" or "Name an" or "Name something", under 70 characters, with a hint under 90 characters saying what counts.'
     + (recent.length ? '\n\nDo not repeat these earlier prompts:\n' + recent.slice(0, 60).join('\n') : '')
-    + '\n\nReturn exactly: {"questions": [{"topic": "one or two words", "text": "Name a ...", "hint": "...", "a": {"plankton": [], "tooclever": [], "schooler": [], "rare": [], "deepcut": [], "krillion": []}}]}';
-  for (let i = 0; i < 2; i++) {
-    const pack = cleanPack(readJson(await qwen(store.env, system, user, 6000)));
-    if (pack) {
-      store.sql.exec('INSERT INTO kr_packs (data, at) VALUES (?, ?)', JSON.stringify(pack), Date.now());
-      const id = store.sql.exec('SELECT last_insert_rowid() AS id').toArray()[0].id;
-      return { id, questions: pack };
-    }
-  }
-  return null;
+    + '\n\nReturn exactly: {"prompts": [{"topic": "one or two words", "text": "Name a ...", "hint": "..."}]}';
+  const head = readJson(await qwen(store.env, system, ask, 1200));
+  const prompts = head && Array.isArray(head.prompts) ? head.prompts.filter((q) => q && typeof q.text === 'string').slice(0, 9) : [];
+  if (prompts.length < 7) return null;
+  // Step 2: the answers for every prompt, all at once.
+  const lists = await Promise.all(prompts.map((q) => qwen(store.env, system,
+    'Prompt: ' + q.text + '\nHint: ' + (q.hint || '') + '\n\n' + TIER_GUIDE
+    + '\n\nList correct answers in every tier: 8 plankton, 10 tooclever, 12 schooler, 14 rare, 12 deepcut, 8 krillion. Answers are short and lowercase, '
+    + 'and every one must definitely fit the prompt. No answer may appear twice.'
+    + '\n\nReturn exactly: {"a": {"plankton": [], "tooclever": [], "schooler": [], "rare": [], "deepcut": [], "krillion": []}}', 1600)
+    .then((t) => { const j = readJson(t); return j && (j.a || j); })));
+  const cleaned = cleanPack({ questions: prompts.map((q, i) => ({ ...q, a: lists[i] })) });
+  if (!cleaned) return null;
+  store.sql.exec('INSERT INTO kr_packs (data, at) VALUES (?, ?)', JSON.stringify(cleaned), Date.now());
+  const id = store.sql.exec('SELECT last_insert_rowid() AS id').toArray()[0].id;
+  return { id, questions: cleaned };
 }
 
 async function pack(store, request, url, day) {
