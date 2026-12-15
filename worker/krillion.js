@@ -142,6 +142,18 @@ async function check(store, request, day) {
   return json({ valid: reply.valid, canonical, tier, why });
 }
 
+// Drops the junk a model sometimes pads lists with: runs of the same character,
+// and runs of three or more answers that only differ in their last word ("magnetic levitation x/y/z").
+function tidy(list) {
+  const bad = (x) => /(.)\1{3,}/.test(x);
+  const kept = list.filter((x) => !bad(x));
+  const stem = (x) => x.split(' ').slice(0, -1).join(' ');
+  const n = {};
+  for (const x of kept) { const k = stem(x); if (k) n[k] = (n[k] || 0) + 1; }
+  const first = new Set();
+  return kept.filter((x) => { const k = stem(x); if (!k || n[k] < 3) return true; if (first.has(k)) return false; first.add(k); return true; });
+}
+
 // Checks a pack Qwen wrote and tidies it. Returns null if it isn't usable.
 function cleanPack(p) {
   const qs = p && Array.isArray(p.questions) ? p.questions : null;
@@ -151,7 +163,8 @@ function cleanPack(p) {
     if (!q || typeof q.text !== 'string' || !q.a || typeof q.a !== 'object') continue;
     const a = {}; let total = 0; const seen = new Set();
     for (const t of TIERS) {
-      a[t] = (Array.isArray(q.a[t]) ? q.a[t] : []).map((x) => norm(typeof x === 'string' ? x : x && typeof x === 'object' ? Object.values(x).find((v) => typeof v === 'string') : '')).filter((x) => x && x.length <= 40 && !seen.has(x) && seen.add(x)).slice(0, 40);
+      a[t] = (Array.isArray(q.a[t]) ? q.a[t] : []).map((x) => norm(typeof x === 'string' ? x : x && typeof x === 'object' ? Object.values(x).find((v) => typeof v === 'string') : '')).filter((x) => x && x.length <= 40 && !seen.has(x) && seen.add(x));
+      a[t] = tidy(a[t]).slice(0, 40);
       total += a[t].length;
     }
     if (total < 20 || !a.plankton.length || !a.krillion.length) continue;
@@ -160,6 +173,8 @@ function cleanPack(p) {
   }
   return out.length === 7 ? out : null;
 }
+
+const tidyPack = (qs) => qs.map((q) => ({ ...q, a: Object.fromEntries(TIERS.map((t) => [t, tidy(q.a[t] || [])])) }));
 
 async function makePack(store) {
   const recent = store.sql.exec('SELECT data FROM kr_packs ORDER BY id DESC LIMIT 12').toArray()
@@ -199,11 +214,11 @@ async function pack(store, request, url, day) {
   // Mostly hand out a dive nobody on this browser has played; make a fresh one when they've played them all.
   if (rows.length) {
     const r = rows[Math.floor(Math.random() * rows.length)];
-    return json({ id: r.id, questions: JSON.parse(r.data) });
+    return json({ id: r.id, questions: tidyPack(JSON.parse(r.data)) });
   }
   if (!(await allow(store.sql, request, day, 'pack', LIMITS.packsPerIp, LIMITS.packsPerDay))) {
     const all = store.sql.exec('SELECT id, data FROM kr_packs ORDER BY RANDOM() LIMIT 1').toArray()[0];
-    if (all) return json({ id: all.id, questions: JSON.parse(all.data), replay: true });
+    if (all) return json({ id: all.id, questions: tidyPack(JSON.parse(all.data)), replay: true });
     return json({ error: 'busy' }, 429);
   }
   const made = await makePack(store);
