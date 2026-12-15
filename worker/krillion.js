@@ -21,7 +21,7 @@ export function krillionTables(sql) {
   sql.exec('CREATE TABLE IF NOT EXISTS kr_dives (day TEXT NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL)');
   sql.exec('CREATE TABLE IF NOT EXISTS kr_packs (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, at INTEGER NOT NULL)');
   // Early dives with only a few answers per tier.
-  sql.exec('DELETE FROM kr_packs WHERE length(data) < 3500 OR id <= 2');
+  sql.exec('DELETE FROM kr_packs WHERE length(data) < 3500 OR id <= 3');
   sql.exec('CREATE TABLE IF NOT EXISTS kr_use (day TEXT NOT NULL, ip TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, ip, kind))');
 }
 
@@ -187,7 +187,8 @@ async function makePack(store) {
     + 'inventions, gadgets, video game hardware, famous engineers and similar. Use 9 different subjects. Make them specific and a little playful, with a twist, '
     + 'like "Name a robot from a movie", "Name something with a circuit board inside", "Name a programming language named after a person or thing", '
     + '"Name a company that has built a rocket", "Name a gadget that was popular before 2005". Each must have dozens of correct answers, from obvious to obscure. '
-    + 'Each starts with "Name a" or "Name an" or "Name something", under 70 characters, with a hint under 90 characters saying what counts.'
+    + 'Each starts with "Name a" or "Name an" or "Name something", under 70 characters, with a hint under 90 characters saying what counts. The hint must never name an answer. '
+    + 'Every prompt must be about facts that can be checked, so each answer is clearly right or wrong.'
     + (recent.length ? '\n\nDo not repeat these earlier prompts:\n' + recent.slice(0, 60).join('\n') : '')
     + '\n\nReturn exactly: {"prompts": [{"topic": "one or two words", "text": "Name a ...", "hint": "..."}]}';
   const head = readJson(await qwen(store.env, system, ask, 1200));
@@ -200,7 +201,13 @@ async function makePack(store) {
     + 'Every answer must be a real thing you are sure exists and fits the prompt. Never invent names, never number or pad answers, and never list '
     + 'several answers that only differ by one word. Fewer correct answers are better than more doubtful ones. No answer may appear twice.'
     + '\n\nReturn exactly: {"a": {"plankton": [], "tooclever": [], "schooler": [], "rare": [], "deepcut": [], "krillion": []}}', 1600)
-    .then((t) => { const j = readJson(t); return j && (j.a || j); })));
+    .then((t) => { const j = readJson(t); return j && (j.a || j); })
+    // Step 3: a second pass checks the list and keeps only answers it is sure about.
+    .then((a) => !a || typeof a !== 'object' ? a : qwen(store.env, 'You fact-check answer lists for a trivia game. Reply with JSON only.',
+      'Prompt: ' + q.text + '\nCandidate answers by rarity tier:\n' + JSON.stringify(a)
+      + '\n\nRemove every answer that does not truly fit the prompt, that you are not sure is real, or that is a made-up or padded name. '
+      + 'Keep the tiers as they are. Return exactly: {"a": {"plankton": [], "tooclever": [], "schooler": [], "rare": [], "deepcut": [], "krillion": []}}', 1400)
+      .then((t) => { const j = readJson(t); const r = j && (j.a || j); return r && TIERS.some((x) => Array.isArray(r[x]) && r[x].length) ? r : a; }))));
   const cleaned = cleanPack({ questions: prompts.map((q, i) => ({ ...q, a: lists[i] })) });
   if (!cleaned) {
     store.lastPackError = 'sample: ' + JSON.stringify(lists[0]).slice(0, 300) + ' answers: ' + lists.map((a) => (a && typeof a === 'object' ? TIERS.map((t) => (Array.isArray(a[t]) ? a[t].length : 0)).join('/') : 'none')).join(', ');
