@@ -21,7 +21,7 @@ export function krillionTables(sql) {
   sql.exec('CREATE TABLE IF NOT EXISTS kr_dives (day TEXT NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL)');
   sql.exec('CREATE TABLE IF NOT EXISTS kr_packs (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, at INTEGER NOT NULL)');
   // Early dives with only a few answers per tier.
-  sql.exec('DELETE FROM kr_packs WHERE length(data) < 3500');
+  sql.exec('DELETE FROM kr_packs WHERE length(data) < 3500 OR id <= 2');
   sql.exec('CREATE TABLE IF NOT EXISTS kr_use (day TEXT NOT NULL, ip TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, ip, kind))');
 }
 
@@ -148,10 +148,12 @@ function tidy(list) {
   const bad = (x) => /(.)\1{3,}/.test(x);
   const kept = list.filter((x) => !bad(x));
   const stem = (x) => x.split(' ').slice(0, -1).join(' ');
+  const ends = (x) => { const w = x.split(' '); return w.length > 2 ? w[0] + ' * ' + w[w.length - 1] : ''; };
   const n = {};
   for (const x of kept) { const k = stem(x); if (k) n[k] = (n[k] || 0) + 1; }
   const first = new Set();
-  return kept.filter((x) => { const k = stem(x); if (!k || n[k] < 3) return true; if (first.has(k)) return false; first.add(k); return true; });
+  for (const x of kept) { const k = ends(x); if (k) n[k] = (n[k] || 0) + 1; }
+  return kept.filter((x) => { for (const k of [stem(x), ends(x)]) { if (!k || n[k] < 3) continue; if (first.has(k)) return false; first.add(k); } return true; });
 }
 
 // Checks a pack Qwen wrote and tidies it. Returns null if it isn't usable.
@@ -167,7 +169,7 @@ function cleanPack(p) {
       a[t] = tidy(a[t]).slice(0, 40);
       total += a[t].length;
     }
-    if (total < 20 || !a.plankton.length || !a.krillion.length) continue;
+    if (total < 16 || !a.plankton.length || !a.krillion.length) continue;
     out.push({ topic: String(q.topic || 'Tech').slice(0, 24), text: q.text.trim().slice(0, 90), hint: String(q.hint || '').trim().slice(0, 110), a });
     if (out.length === 7) break;
   }
@@ -194,8 +196,9 @@ async function makePack(store) {
   // Step 2: the answers for every prompt, all at once.
   const lists = await Promise.all(prompts.map((q) => qwen(store.env, system,
     'Prompt: ' + q.text + '\nHint: ' + (q.hint || '') + '\n\n' + TIER_GUIDE
-    + '\n\nList correct answers in every tier: 8 plankton, 10 tooclever, 12 schooler, 14 rare, 12 deepcut, 8 krillion. Answers are short and lowercase, '
-    + 'and every one must definitely fit the prompt. No answer may appear twice.'
+    + '\n\nList real, correct answers in every tier: about 6 plankton, 6 tooclever, 7 schooler, 7 rare, 6 deepcut, 4 krillion. Answers are short and lowercase. '
+    + 'Every answer must be a real thing you are sure exists and fits the prompt. Never invent names, never number or pad answers, and never list '
+    + 'several answers that only differ by one word. Fewer correct answers are better than more doubtful ones. No answer may appear twice.'
     + '\n\nReturn exactly: {"a": {"plankton": [], "tooclever": [], "schooler": [], "rare": [], "deepcut": [], "krillion": []}}', 1600)
     .then((t) => { const j = readJson(t); return j && (j.a || j); })));
   const cleaned = cleanPack({ questions: prompts.map((q, i) => ({ ...q, a: lists[i] })) });
