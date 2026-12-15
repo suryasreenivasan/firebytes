@@ -154,7 +154,7 @@ function cleanPack(p) {
       a[t] = (Array.isArray(q.a[t]) ? q.a[t] : []).map((x) => norm(typeof x === 'string' ? x : x && typeof x === 'object' ? Object.values(x).find((v) => typeof v === 'string') : '')).filter((x) => x && x.length <= 40 && !seen.has(x) && seen.add(x)).slice(0, 40);
       total += a[t].length;
     }
-    if (total < 24 || !a.plankton.length || !a.krillion.length) continue;
+    if (total < 20 || !a.plankton.length || !a.krillion.length) continue;
     out.push({ topic: String(q.topic || 'Tech').slice(0, 24), text: q.text.trim().slice(0, 90), hint: String(q.hint || '').trim().slice(0, 110), a });
     if (out.length === 7) break;
   }
@@ -166,8 +166,8 @@ async function makePack(store) {
     .flatMap((r) => { try { return JSON.parse(r.data).map((q) => q.text); } catch { return []; } });
   const system = 'You write prompts for Krillion, a trivia game where players have 25 seconds to name one thing that fits a prompt, and rarer correct answers score more. Reply with JSON only.';
   // Step 1: seven prompts.
-  const ask = 'Write 7 new Krillion prompts, all about technology: robotics, engineering, computers, programming, electronics, the internet, space technology, '
-    + 'inventions, gadgets, video game hardware, famous engineers and similar. Use 7 different subjects. Make them specific and a little playful, with a twist, '
+  const ask = 'Write 9 new Krillion prompts, all about technology: robotics, engineering, computers, programming, electronics, the internet, space technology, '
+    + 'inventions, gadgets, video game hardware, famous engineers and similar. Use 9 different subjects. Make them specific and a little playful, with a twist, '
     + 'like "Name a robot from a movie", "Name something with a circuit board inside", "Name a programming language named after a person or thing", '
     + '"Name a company that has built a rocket", "Name a gadget that was popular before 2005". Each must have dozens of correct answers, from obvious to obscure. '
     + 'Each starts with "Name a" or "Name an" or "Name something", under 70 characters, with a hint under 90 characters saying what counts.'
@@ -233,7 +233,10 @@ async function dive(store, request, day) {
     if (input.daily) store.sql.exec('INSERT INTO kr_dives (day, score, at) VALUES (?, ?, ?)', day, score, Date.now());
     if (Math.random() < 0.02) store.sql.exec('DELETE FROM kr_dives WHERE day < ?', day);
   }
-  return json({ counts, better, players });
+  // Today's scores in 50-point steps, for the curve on the results screen.
+  const hist = new Array(15).fill(0);
+  for (const r of store.sql.exec('SELECT MIN(score / 50, 14) AS b, COUNT(*) AS n FROM kr_dives WHERE day = ? GROUP BY b', day).toArray()) hist[r.b] = r.n;
+  return json({ counts, better, players, hist });
 }
 
 // Handles /api/krillion/*. Returns null for anything else.

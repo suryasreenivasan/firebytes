@@ -52,15 +52,18 @@ canvas{image-rendering:pixelated}
 <!-- Start screen -->
 <style>
 #start{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:20px;text-align:center}
-#start .wordmark{font-size:clamp(76px,19vw,124px);color:#0d2942;margin-top:-6vh}
+#start .wordmark{font-size:clamp(76px,19vw,124px);color:#0d2942}
+.s-head{margin-top:-14vh;margin-bottom:10vh;display:flex;flex-direction:column;align-items:center;gap:6px}
+.s-sub{font-size:clamp(18px,4.6vw,24px);letter-spacing:8px;color:#1d8fb0;text-shadow:0 0 10px rgba(77,227,255,.35)}
+.s-tag{font-size:clamp(14px,3.6vw,17px);letter-spacing:2px;color:#5b7591}
 #moreBtn{font-size:clamp(16px,4.4vw,20px);letter-spacing:3px;padding:10px 16px;color:#cfe6ff;background:rgba(10,20,38,.75);box-shadow:0 0 0 2px var(--abyss),0 0 0 4px #60779f;margin-top:-10px}
 #moreBtn:hover{box-shadow:0 0 0 2px var(--abyss),0 0 0 4px var(--cyan)}
 #moreBtn:disabled{opacity:.7;cursor:wait}
 #startBtn{width:min(480px,92vw);font-size:clamp(22px,6vw,30px);letter-spacing:4px;padding:18px 10px;background:#101d33;box-shadow:0 0 0 3px var(--abyss),0 0 0 6px var(--cyan),0 6px 0 6px #10324a,0 0 28px 0 rgba(77,227,255,.34)}
 </style>
 <section id="start">
-  <h1 class="wordmark">KRILLION</h1>
-  <button class="btn" id="startBtn">▼ START DESCEND ▼</button>
+  <div class="s-head"><h1 class="wordmark">KRILLION</h1><div class="s-sub">THE ROBOTICS DIVE</div><div class="s-tag">7 prompts · 25 seconds each · rarer answers sink deeper</div></div>
+  <button class="btn" id="startBtn">▼ BEGIN DESCENT ▼</button>
   <button class="btn" id="moreBtn">KEEP DIVING ∞ · NEW TECH PROMPTS</button>
 </section>
 
@@ -171,10 +174,8 @@ background:repeating-conic-gradient(from 0deg,rgba(255,209,102,.26) 0deg 6deg,rg
 @keyframes glint{0%,100%{color:#ffd166}50%{color:#fff6d6}}
 .shine{position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.9) 48%,transparent 60%);background-size:300% 100%;-webkit-mask-size:100% 100%;mask-size:100% 100%;animation:shn 1.8s steps(12) infinite}
 @keyframes shn{from{background-position:150% 0}to{background-position:-50% 0}}
-#nextBtn{position:fixed;left:50%;bottom:clamp(24px,6vh,50px);transform:translateX(-50%);z-index:10;font-size:22px;letter-spacing:3px;padding:10px 22px 8px;border:2px solid #cfdcef;border-left-width:0;border-right-width:0;background:rgba(10,20,38,.6)}
-#nextBtn::before,#nextBtn::after{content:'';position:absolute;top:-6px;bottom:-6px;width:2px;background:#cfdcef}
-#nextBtn::before{left:-8px}#nextBtn::after{right:-8px}
-#nextBtn:hover{background:rgba(77,227,255,.12)}
+#nextBtn{position:fixed;left:50%;bottom:clamp(24px,6vh,50px);transform:translateX(-50%);z-index:10;font-size:22px;letter-spacing:4px;padding:12px 30px 10px;border:2px solid var(--pink);background:rgba(10,20,38,.72);box-shadow:0 0 0 3px var(--abyss),0 0 18px rgba(255,93,143,.35)}
+#nextBtn:hover{background:rgba(255,93,143,.14)}
 .flash{position:fixed;inset:0;z-index:30;background:#fff7dc;opacity:0;pointer-events:none}
 .flash.on{animation:flash .7s steps(6) forwards}
 @keyframes flash{0%{opacity:.95}100%{opacity:0}}
@@ -195,74 +196,78 @@ background:repeating-conic-gradient(from 0deg,rgba(255,209,102,.26) 0deg 6deg,rg
   <div class="pts" id="fbPts"></div>
   <div class="quip" id="fbQuip"></div>
 </section>
-<button class="btn hide" id="nextBtn">NEXT SIGNAL</button>
+<button class="btn hide" id="nextBtn">DESCEND ▼</button>
 <canvas id="fx"></canvas>
 <div class="flash" id="flash"></div>
 
 <!-- Results -->
 <style>
-#results{position:fixed;inset:0;z-index:15;overflow-y:auto;background:linear-gradient(rgba(5,9,20,.55),rgba(5,9,20,.88) 40%);padding:18px 14px 40px}
-.r-wrap{width:min(680px,100%);margin:0 auto;display:flex;flex-direction:column;gap:18px}
-.r-wrap .wordmark{font-size:44px;color:var(--foam);text-align:center;letter-spacing:4px;text-shadow:-2px 2px 0 #ff5d8f,2px -2px 0 rgba(23,154,190,.9)}
-.r-hero{--pfb:#22314f;--pfbg:rgba(13,24,44,.96);padding:20px 26px 24px;overflow:hidden}
-.r-hero .wm{position:absolute;right:-20px;bottom:6px;font-size:120px;letter-spacing:6px;color:rgba(255,93,143,.07);pointer-events:none;white-space:nowrap}
-.r-tx{text-align:right;font-size:13px;letter-spacing:2.6px;color:var(--drift);text-transform:uppercase}
-.r-row{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:6px}
-.r-lbl{font-size:12px;letter-spacing:2.6px;color:var(--drift);text-transform:uppercase}
-.r-score{font-size:clamp(90px,22vw,146px);line-height:.82;color:#fff;text-shadow:0 0 24px rgba(232,241,255,.25)}
-.r-score small{font-size:28px;color:var(--drift);letter-spacing:1px;margin-left:8px}
-.r-depth{border-left:2px solid var(--pink);padding:6px 14px 4px}
-.r-depth strong{display:block;font-weight:400;font-size:40px;line-height:1;color:var(--cyan);margin:4px 0;text-shadow:0 0 12px rgba(77,227,255,.4)}
-.r-depth em{font-style:normal;font-size:12px;letter-spacing:1.6px;color:var(--drift);text-transform:uppercase}
-.r-panel{--pfb:#1f3050;--pfbg:rgba(10,20,38,.94);padding:16px 18px 18px}
-.r-panel h3{font-weight:400;font-size:14px;letter-spacing:3px;color:var(--cyan);text-transform:uppercase;margin-bottom:12px}
-.log{position:relative;height:230px;margin:34px 0 10px 44px}
-.log .ax{position:absolute;left:-44px;width:36px;text-align:right;font-size:12px;color:#3d4f6e;transform:translateY(-50%)}
+#results{position:fixed;inset:0;z-index:15;overflow-y:auto;background:linear-gradient(rgba(5,9,20,.45),rgba(5,9,20,.82) 55%,rgba(5,9,20,.92));padding:16px 14px 50px}
+.r-wrap{width:min(390px,100%);margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.r-top{display:flex;justify-content:space-between;align-items:center}
+.r-wm{font-size:30px;color:var(--foam);letter-spacing:3px;text-shadow:-2px 2px 0 #ff5d8f,2px -2px 0 rgba(23,154,190,.9)}
+.r-tx{font-size:12px;letter-spacing:2.6px;color:var(--drift);text-transform:uppercase;text-align:right}
+.r-hero{position:relative;margin-top:6px}
+.r-score{font-size:clamp(72px,20vw,96px);line-height:.85;color:#fff;text-shadow:0 0 24px rgba(232,241,255,.25)}
+.r-depth{font-size:18px;color:var(--cyan);letter-spacing:1px;margin-left:8px;text-shadow:0 0 10px rgba(77,227,255,.5)}
+.r-zone{font-size:12px;letter-spacing:2.4px;color:var(--drift);text-transform:uppercase;margin-top:6px}
+#curve{width:100%;height:auto;overflow:visible}
+#curve .ax{font-family:'VT323',monospace;font-size:10px;fill:#4b5d7e;letter-spacing:1px}
+#curve .you{font-family:'VT323',monospace;font-size:13px;fill:var(--pink);letter-spacing:2px}
+.r-better{font-size:16px;letter-spacing:2.6px;color:var(--cyan);min-height:18px;margin-top:-4px}
+.r-h{font-weight:400;font-size:14px;letter-spacing:3px;color:var(--foam);text-transform:uppercase;margin-top:12px}
+.r-h span{color:var(--drift);font-size:12px;letter-spacing:2px;margin-left:8px}
+.log{position:relative;height:200px;margin:28px 0 6px 36px}
+.log .ax{position:absolute;left:-36px;width:30px;text-align:right;font-size:12px;color:#3d4f6e;transform:translateY(-50%)}
 .log .gl{position:absolute;left:0;right:0;border-top:1px dashed #1c2a45}
 .log .surf{border-top:1px solid #4de3ff66}
 .log .col{position:absolute;top:0;width:0;display:flex;flex-direction:column;align-items:center}
-.log .col i{display:block;width:2px;background:linear-gradient(var(--cyan),var(--tc));box-shadow:0 0 6px var(--tc);height:0;transition:height 1.1s cubic-bezier(.34,.02,.2,1)}
+.log .col i{display:block;width:1px;background:linear-gradient(var(--cyan),var(--tc));box-shadow:0 0 6px var(--tc);height:0;transition:height 1.1s cubic-bezier(.34,.02,.2,1)}
 .log .col .ic{transform:translateY(-4px);filter:drop-shadow(0 0 6px var(--tc))}
 .log .col .x{font-size:20px;color:#3d4f6e;margin-top:-4px}
-.log .col .q{position:absolute;top:-22px;font-size:12px;color:#3d4f6e;letter-spacing:1px}
-.ans-row{display:flex;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid var(--hair)}
-.ans-row:last-child{border-bottom:0}
-.ans-row .ic{width:44px;display:flex;justify-content:center;flex-shrink:0}
-.ans-row .q{flex:1;min-width:0;font-size:13px;letter-spacing:1.4px;color:var(--drift);text-transform:uppercase;line-height:1.15}
-.ans-row .q b{display:block;font-weight:400;font-size:22px;letter-spacing:.6px;color:var(--foam);text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ans-row .t{font-size:14px;letter-spacing:2px;text-align:right;line-height:1.1}
-.ans-row .t b{display:block;font-weight:400;font-size:22px;letter-spacing:.6px}
-.r-better{text-align:center;font-size:clamp(18px,4.6vw,22px);letter-spacing:3px;color:var(--amber);text-shadow:0 0 12px rgba(255,209,102,.35);min-height:24px;margin:-4px 0}
-.r-log{text-align:center;font-size:15px;letter-spacing:2.4px;color:var(--drift);text-transform:uppercase;line-height:1.7;min-height:20px}
+.log .col .q{position:absolute;top:-20px;font-size:12px;color:#3d4f6e;letter-spacing:1px}
+.bearing{list-style:none;display:flex;flex-direction:column}
+.bearing li{display:grid;grid-template-columns:30px 70px 1fr;align-items:center;gap:8px;padding:6px 4px;font-size:15px;letter-spacing:1px;color:#5b7591;border-bottom:1px solid var(--hair)}
+.bearing li b{font-weight:400;color:var(--tc)}
+.bearing li.on{color:#fff;background:rgba(77,227,255,.06)}
+.bearing li.on b{text-shadow:0 0 8px var(--tc)}
+.ans-row{display:flex;align-items:center;gap:12px;padding:8px 2px;border-bottom:1px solid var(--hair)}
+.ans-row .ic{width:40px;display:flex;justify-content:center;flex-shrink:0}
+.ans-row .q{flex:1;min-width:0;font-size:12px;letter-spacing:1.4px;color:var(--drift);text-transform:uppercase;line-height:1.2}
+.ans-row .q b{display:block;font-weight:400;font-size:21px;letter-spacing:.6px;color:var(--foam);text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ans-row .t{font-size:13px;letter-spacing:2px;text-align:right;line-height:1.1}
+.ans-row .t b{display:block;font-weight:400;font-size:21px;letter-spacing:.6px}
 .ans-row{cursor:pointer}
 .ans-row:hover{background:rgba(77,227,255,.05)}
-.ans-row .who{display:block;font-size:12px;letter-spacing:1.4px;color:var(--drift);margin-top:3px}
-.catch{padding:4px 4px 12px 56px;font-size:16px;line-height:1.5;color:#b7c6de;border-bottom:1px solid var(--hair)}
-.catch div{margin-bottom:3px}
+.ans-row .q .who{display:block;margin-top:3px;font-size:12px;letter-spacing:1.2px;color:var(--cyan);text-transform:none;opacity:.8}
+.catch{padding:6px 4px 12px 52px;font-size:15px;line-height:1.5;color:#b7c6de;border-bottom:1px solid var(--hair)}
+.catch div{margin-bottom:4px}
 .catch b{font-weight:400;letter-spacing:2px;margin-right:6px}
-.r-btns{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:4px}
-.r-btns .btn{font-size:20px;padding:12px 18px;background:#101d33;box-shadow:0 0 0 3px var(--abyss),0 0 0 6px var(--rc,var(--cyan)),0 0 20px 0 color-mix(in srgb,var(--rc,var(--cyan)) 30%,transparent)}
+.r-log{text-align:center;font-size:14px;letter-spacing:2.4px;color:var(--drift);text-transform:uppercase;line-height:1.7;min-height:20px;margin-top:10px}
+.r-btns{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.r-btns .big{width:100%;font-size:20px;letter-spacing:4px;padding:14px 10px;color:var(--bt);background:var(--bc);box-shadow:0 0 0 3px var(--abyss),0 0 0 5px color-mix(in srgb,var(--bc) 70%,#000),0 0 22px color-mix(in srgb,var(--bc) 40%,transparent)}
+.r-btns .big:hover{filter:brightness(1.08)}
+.r-btns .small{align-self:flex-start;font-size:16px;letter-spacing:3px;padding:9px 14px;border:2px solid #2c3e60;background:rgba(10,20,38,.8)}
+.r-btns .small:hover{border-color:var(--cyan)}
 </style>
 <section id="results" class="hide">
   <div class="r-wrap">
-    <div class="wordmark">KRILLION</div>
-    <div class="r-hero pf">
-      <div class="wm">KRILLION</div>
-      <div class="r-tx" id="rTx">Transmission · Robotics</div>
-      <div class="r-row">
-        <div><div class="r-lbl">Score</div><div class="r-score"><span id="rScore">0</span><small>/700</small></div></div>
-        <div class="r-depth"><div class="r-lbl">Depth</div><strong id="rDepth">0 m</strong><em id="rZone"></em></div>
-      </div>
-    </div>
+    <div class="r-top"><div class="wordmark r-wm">KRILLION</div><div class="r-tx" id="rTx">Transmission · Robotics</div></div>
+    <div class="r-hero"><span class="r-score" id="rScore">0</span><span class="r-depth" id="rDepth">-0m</span><div class="r-zone" id="rZone"></div></div>
+    <svg id="curve" viewBox="0 0 360 120" aria-hidden="true"></svg>
     <div class="r-better" id="rBetter"></div>
-    <div class="r-panel pf"><h3>Dive log · deeper = rarer</h3><div class="log" id="log"></div></div>
-    <div class="r-panel pf"><h3>The catch · tap a round for every answer</h3><div id="rList"></div></div>
-    <div class="r-log" id="rLog"></div>
+    <h3 class="r-h">Dive log <span>deeper = rarer</span></h3>
+    <div class="log" id="log"></div>
+    <h3 class="r-h">The bearing</h3>
+    <ul class="bearing" id="bearing"></ul>
     <div class="r-btns">
-      <button class="btn" id="copyBtn" style="--rc:var(--pink)">Copy results</button>
-      <button class="btn" id="moreBtn2" style="--rc:var(--amber)">Keep diving ∞</button>
-      <button class="btn" id="againBtn">▼ Dive again</button>
+      <button class="btn big" id="copyBtn" style="--bc:#ff5d8f;--bt:#2a0614">Copy result</button>
+      <button class="btn big" id="moreBtn2" style="--bc:#4de3ff;--bt:#04222b">Keep diving ∞</button>
+      <button class="btn small" id="againBtn">▼ Dive again</button>
     </div>
+    <h3 class="r-h">The catch <span>tap a round for every answer</span></h3>
+    <div id="rList"></div>
+    <div class="r-log" id="rLog"></div>
   </div>
 </section>
 
@@ -655,7 +660,7 @@ function reveal(tier,raw){const info=T[tier];const fb=$('feedback');$('orb').cla
   else if(tier==='deepcut'){const pu=['#9d7bff','#d4c4ff','#6b4dff','#7ff7ff'];burst(cx,cy,pu,95,2.6);sparkTimer=setInterval(()=>ember('#b89cff'),90);}
   else if(tier==='rare'){const rd=['#ff5252','#ff9a9a','#ff2e3e','#ffe0e0'];burst(cx,cy,rd,75,2.3);sparkTimer=setInterval(()=>sparkle(rd),170);}
   else if(pts>0)burst(cx,cy,[info.col,'#ffffff'],26,1.6);
-  $('nextBtn').textContent=qi>=6?'SEE RESULTS':'NEXT SIGNAL';
+  $('nextBtn').textContent=qi>=6?'SURFACE ▲':'DESCEND ▼';
   setTimeout(()=>{if(phase==='feedback'){show('nextBtn',1);phase='next';}},700);}
 
 function countUp(el,to,ms,from,pre,post){const t0=performance.now();(function f(now){const k=Math.min(1,(now-t0)/ms);el.textContent=pre+Math.round(from+(to-from)*(1-Math.pow(1-k,3)))+post;if(k<1)requestAnimationFrame(f);})(t0);}
@@ -665,11 +670,11 @@ function next(){if(phase!=='next')return;show('feedback',0);show('nextBtn',0);$(
 
 function finish(){phase='done';gameOn=false;show('hud',0);show('sub',0);show('notes',0);
   [...$('prog').children].forEach(e=>e.className='done');
-  const d=score*10;$('rScore').textContent=score;$('rDepth').textContent=d.toLocaleString()+' m';
+  const d=score*10;$('rScore').textContent=score;$('rDepth').textContent='-'+d.toLocaleString()+'m';
   const best=results.reduce((b,r)=>T[r.tier].pts>T[b].pts?r.tier:b,'skip');
   $('rZone').textContent=`${zoneName(d)} · best: ${T[best].pts?T[best].name:'—'}`;
   // dive log
-  const L=$('log');L.innerHTML='';const H=230;
+  const L=$('log');L.innerHTML='';const H=200;
   [0,250,500,750,1000].forEach((m,i)=>{const y=i/4*H;const g=document.createElement('div');g.className='gl'+(m?'':' surf');g.style.top=y+'px';L.appendChild(g);const a=document.createElement('div');a.className='ax';a.style.top=y+'px';a.textContent=m?'-'+m:'0 m';L.appendChild(a);});
   results.forEach((r,i)=>{const c=document.createElement('div');c.className='col';c.style.left=((i+.5)/7*100)+'%';c.style.setProperty('--tc',T[r.tier].col);
     const q=document.createElement('div');q.className='q';q.textContent=i+1;c.appendChild(q);
@@ -684,7 +689,33 @@ function finish(){phase='done';gameOn=false;show('hud',0);show('sub',0);show('no
   $('copyBtn').textContent='Copy results';show('results',1);$('results').scrollTop=0;
   $('rTx').textContent=MODE==='more'?`Transmission · Tech ∞ #${PACK}`:'Transmission · Robotics';
   $('againBtn').textContent=MODE==='more'?'▼ Robotics dive':'▼ Dive again';
-  theCatch();postDive();logbook();if(!nextPack)nextPack=fetchPack();}
+  drawCurve(null);bearing();theCatch();postDive();logbook();if(!nextPack)nextPack=fetchPack();}
+
+// Today's scores as a smooth curve, with a marker where you landed. Until enough people have dived, a typical curve.
+function drawCurve(hist){const svg=$('curve'),W=360,H=96,X=v=>8+v/700*(W-16);
+  let pts=[];const tot=hist?hist.reduce((a,b)=>a+b,0):0;
+  for(let v=0;v<=700;v+=10){let y=0;
+    if(tot>=8)hist.forEach((n,i)=>{const c=i*50+25;y+=n*Math.exp(-((v-c)**2)/(2*55*55));});
+    else y=Math.exp(-((v-230)**2)/(2*115*115));
+    pts.push([v,y]);}
+  const m=Math.max(...pts.map(p=>p[1]))||1;const Y=y=>H-6-y/m*(H-20);
+  const path=pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ');
+  const yAt=v=>{const p=pts[Math.round(Math.min(700,Math.max(0,v))/10)];return Y(p[1]);};
+  let ticks='';for(let v=0;v<=700;v+=100)ticks+=`<text class="ax" x="${X(v)}" y="${H+12}" text-anchor="middle">${v}</text>`;
+  const sx=X(score),sy=yAt(score);
+  svg.innerHTML=`<defs><linearGradient id="cg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4de3ff" stop-opacity=".22"/><stop offset="1" stop-color="#4de3ff" stop-opacity="0"/></linearGradient></defs>`+
+    `<line x1="8" x2="${W-8}" y1="${H-6}" y2="${H-6}" stroke="#2c3e60"/>`+
+    `<path d="${path} L ${X(700)} ${H-6} L ${X(0)} ${H-6} Z" fill="url(#cg)"/>`+
+    `<path d="${path}" fill="none" stroke="#4de3ff" stroke-width="1.6" style="filter:drop-shadow(0 0 4px rgba(77,227,255,.6))"/>`+
+    `<line x1="${sx}" x2="${sx}" y1="${sy}" y2="${H-6}" stroke="#ff5d8f" stroke-width="1.5"/><circle cx="${sx}" cy="${sy}" r="3.5" fill="#ff5d8f"/>`+
+    `<text class="you" x="${sx}" y="${H+24}" text-anchor="middle">YOU</text>`+ticks;}
+
+// Where your total landed.
+const BANDS=[[0,150,'plankton','Plankton. Plenty of ocean left down there.'],[151,250,'schooler','Schooler. Swimming with the school.'],[251,350,'rare','Rare. Below the thermocline. Nice.'],[351,449,'deepcut','Deep cut. Seriously deep dive.'],[450,700,'krillion','One in a krillion. Trench dweller. Absurd.']];
+function bearing(){const ul=$('bearing');ul.innerHTML='';
+  for(const [lo,hi,t,txt] of BANDS){const li=document.createElement('li');li.style.setProperty('--tc',T[t].col);if(score>=lo&&score<=hi)li.className='on';
+    const ic=document.createElement('span');ic.appendChild(spriteEl(t,t==='krillion'?1.2:1.5));const b=document.createElement('b');b.textContent=hi>=700?lo+'+':lo+'–'+hi;const s=document.createElement('span');s.textContent=txt;
+    li.append(ic,b,s);ul.appendChild(li);}}
 
 // Tap a round to see every answer we know for it, by tier.
 function theCatch(){const rows=[...$('rList').querySelectorAll('.ans-row')];
@@ -698,6 +729,7 @@ function theCatch(){const rows=[...$('rList').querySelectorAll('.ans-row')];
 async function postDive(){const box=$('rBetter');box.textContent='';
   try{const r=await fetch(API+'/api/krillion/dive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({daily:MODE==='daily',score,picks:results.map(r=>({prompt:r.q,answer:r.pts?r.a:''}))})});
     const j=await r.json();
+    if(Array.isArray(j.hist))drawCurve(j.hist);
     if(MODE==='daily')box.textContent=j.players?`BETTER THAN ${j.better}% OF TODAY'S DIVERS`:"YOU'RE TODAY'S FIRST DIVER";
     const whos=$('rList').querySelectorAll('.ans-row .who');
     (j.counts||[]).forEach((n,i)=>{if(whos[i]&&results[i].pts)whos[i].textContent=n?`${n.toLocaleString()} other player${n===1?'':'s'} chose this`:'nobody else has said this yet';});}catch(e){}}
