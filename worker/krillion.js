@@ -169,7 +169,7 @@ function cleanPack(p) {
       a[t] = tidy(a[t]).slice(0, 40);
       total += a[t].length;
     }
-    if (total < 16 || !a.plankton.length || !a.krillion.length) continue;
+    if (total < 16 || !a.plankton.length) continue;
     out.push({ topic: String(q.topic || 'Tech').slice(0, 24), text: q.text.trim().slice(0, 90), hint: String(q.hint || '').trim().slice(0, 110), a });
     if (out.length === 7) break;
   }
