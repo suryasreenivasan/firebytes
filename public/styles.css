@@ -582,3 +582,26 @@ b.to-profile:hover{text-decoration:underline}
 .stat-table td.stat-act{width:90px;text-align:right}
 .stat-remove{font:inherit;font-size:.82rem;font-weight:600;color:#ffb4a8;background:rgba(255,90,60,.1);border:1px solid rgba(255,90,60,.4);border-radius:8px;padding:4px 10px;cursor:pointer}
 .stat-remove:hover{background:rgba(255,90,60,.2)}.stat-remove:disabled{opacity:.6;cursor:default}
+
+/* Hand-made pass (Dec 2026): flatter surfaces, one solid accent, no glow, short purposeful motion.
+   Rules drawn from impeccable, hallmark, taste-skill, emilkowalski/skills and archify. */
+:root{--panel-flat:#0f131b}
+.card,.join-card,.officer,.tier{background:var(--panel-flat)}
+.cap{background:var(--panel-flat);border-color:var(--line)}
+.donate{background:var(--panel-flat)}
+.btn-primary,.nav-links a.nav-cta,.nav-cta{background:var(--fire);color:#160a02;box-shadow:none}
+.btn-primary:hover{background:#ff6b35;box-shadow:none}
+.btn,.vbtn,.like-btn{transition:transform .16s ease-out,background-color .16s ease-out,border-color .16s ease-out}
+.btn:active,.vbtn:active,.like-btn:active,.nav-cta:active{transform:scale(.97)}
+.nav-links a.active::after{background:var(--fire)}
+.avatar,.member .new-badge{background:var(--ember);box-shadow:none}
+.reel-card .play span{background:var(--fire);box-shadow:none}
+.foot a[href="/games"]{background:var(--fire);box-shadow:none}
+.foot a[href="/games"]:hover{transform:none;box-shadow:none;background:#ff6b35}
+.lb-img{box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.icon{background:none;border:0;width:auto;height:auto;justify-content:start;color:var(--fire)}
+.icon svg{width:26px;height:26px}
+.sec-head p,.card p,.log-body p{max-width:65ch}
+.stat b,.score,.b-val,time{font-variant-numeric:tabular-nums}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
