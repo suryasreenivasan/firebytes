@@ -27,31 +27,33 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=29">
+<link rel="stylesheet" href="styles.css?v=30">
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header class="nav" id="nav">
   <div class="wrap nav-inner">
     <a class="brand" href="/">
-      <span class="mark"><img src="logo.png?v=2" alt="Firebytes logo" onerror="this.parentNode.classList.add('nologo');this.remove()"><span>FB</span></span>
+      <span class="mark"><img src="logo-208.webp" alt="Firebytes logo" onerror="this.parentNode.classList.add('nologo');this.remove()"><span>FB</span></span>
       FIREBYTES
     </a>
-    <button class="burger" id="burger" aria-label="Menu">&#9776;</button>
+    <button class="burger" id="burger" aria-label="Menu" aria-expanded="false" aria-controls="navlinks">&#9776;</button>
     <nav class="nav-links" id="navlinks">
       <a href="/">About</a>
       <a href="/robot">Robot</a>
       <a href="/cad">3D Model</a>
       <a href="/outreach">Outreach</a>
       <a href="/team">Team</a>
-      <a href="/officers" class="active">Officers</a>
+      <a href="/officers" class="active" aria-current="page">Officers</a>
       <a href="/gallery">Gallery</a>
       <a href="/join">Join</a>
       <a href="/blog">Blog</a>
-      <a href="/join">Contact</a>
+      <a href="/join#contact">Contact</a>
       <a class="nav-cta" href="https://robolyst.org/donate/firebytes" target="_blank" rel="noopener">Donate</a>
     </nav>
   </div>
 </header>
+<main id="main" tabindex="-1">
 <section id="officers">
   <div class="wrap">
     <div class="sec-head reveal">
@@ -110,15 +112,16 @@
     </div>
   </div>
 </section>
+</main>
 <footer>
   <div class="wrap foot">
     <div style="display:flex;align-items:center;gap:12px">
-      <span class="mark" style="width:28px;height:28px;flex:0 0 28px;font-size:.65rem"><img src="logo.png?v=2" alt="" onerror="this.parentNode.classList.add('nologo');this.remove()"><span>FB</span></span>
+      <span class="mark" style="width:28px;height:28px;flex:0 0 28px;font-size:.65rem"><img src="logo-208.webp" alt="" onerror="this.parentNode.classList.add('nologo');this.remove()"><span>FB</span></span>
       <span><strong style="color:var(--text)">Firebytes</strong>, FTC Team 32734 at BASIS Phoenix, Arizona</span>
     </div>
     <div><a href="mailto:ftc32734@robolyst.org">ftc32734@robolyst.org</a><a href="https://www.instagram.com/firebird_robotics/" target="_blank" rel="noopener">Instagram</a><a href="https://robolyst.org/donate/firebytes" target="_blank" rel="noopener">Donate</a><a href="/games">Games</a></div>
   </div>
 </footer>
-<script src="site.js?v=8" defer></script>
+<script src="site.js?v=9" defer></script>
 </body>
 </html>

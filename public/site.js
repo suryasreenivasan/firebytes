@@ -15,8 +15,15 @@ if (/\.html$/.test(location.pathname)) {
     }, { passive: true });
   }
   if (burger && links) {
-    burger.addEventListener('click', function(){ links.classList.toggle('open'); });
-    links.addEventListener('click', function(e){ if (e.target.tagName === 'A') links.classList.remove('open'); });
+    var setMenu = function(open){
+      links.classList.toggle('open', open);
+      burger.setAttribute('aria-expanded', String(open));
+    };
+    burger.addEventListener('click', function(){ setMenu(!links.classList.contains('open')); });
+    links.addEventListener('click', function(e){ if (e.target.tagName === 'A') setMenu(false); });
+    document.addEventListener('keydown', function(e){
+      if (e.key === 'Escape' && links.classList.contains('open')) { setMenu(false); burger.focus(); }
+    });
   }
 
   // ---- Scroll reveal ----

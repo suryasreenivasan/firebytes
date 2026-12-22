@@ -27,16 +27,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=29">
+<link rel="stylesheet" href="styles.css?v=30">
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header class="nav" id="nav">
   <div class="wrap nav-inner">
     <a class="brand" href="/">
-      <span class="mark"><img src="logo.png?v=2" alt="Firebytes logo" onerror="this.parentNode.classList.add('nologo');this.remove()"><span>FB</span></span>
+      <span class="mark"><img src="logo-208.webp" alt="Firebytes logo" onerror="this.parentNode.classList.add('nologo');this.remove()"><span>FB</span></span>
       FIREBYTES
     </a>
-    <button class="burger" id="burger" aria-label="Menu">&#9776;</button>
+    <button class="burger" id="burger" aria-label="Menu" aria-expanded="false" aria-controls="navlinks">&#9776;</button>
     <nav class="nav-links" id="navlinks">
       <a href="/">About</a>
       <a href="/robot">Robot</a>
@@ -45,13 +46,14 @@
       <a href="/team">Team</a>
       <a href="/officers">Officers</a>
       <a href="/gallery">Gallery</a>
-      <a href="/join" class="active">Join</a>
+      <a href="/join" class="active" aria-current="page">Join</a>
       <a href="/blog">Blog</a>
-      <a href="/join" class="active">Contact</a>
+      <a href="/join#contact">Contact</a>
       <a class="nav-cta" href="https://robolyst.org/donate/firebytes" target="_blank" rel="noopener">Donate</a>
     </nav>
   </div>
 </header>
+<main id="main" tabindex="-1">
 <section id="join" style="background:linear-gradient(180deg,transparent,rgba(255,255,255,.02),transparent)">
   <div class="wrap">
     <div class="sec-head reveal">
@@ -64,7 +66,7 @@
         <p>Email us and we will send you everything you need to get started.</p>
         <ol>
           <li><b>Send an email</b> to <a href="mailto:suryasreenivasan0@gmail.com?subject=Joining%20Firebytes%20FTC%2032734" style="color:var(--ember)">suryasreenivasan0@gmail.com</a></li>
-          <li><b>Get instructions</b> &mdash; we will reply with next steps, forms, and what to expect.</li>
+          <li><b>Get instructions</b>. We&rsquo;ll reply with next steps, forms, and what to expect.</li>
           <li><b>Come to a meeting</b> and see what we are working on.</li>
         </ol>
         <div class="btn-row" style="margin-top:24px">
@@ -73,7 +75,7 @@
       </div>
       <div class="join-card">
         <h3>Meetings</h3>
-        <p>We usually meet over the weekends at a team member&rsquo;s house. Build sessions run long when a competition is close &mdash; bring snacks and a willingness to redo things.</p>
+        <p>We usually meet over the weekends at a team member&rsquo;s house. Build sessions run long when a competition is close, so bring snacks and a willingness to redo things.</p>
         <div class="spec" style="margin-top:20px">
           <span>Weekends</span><span>Team member&rsquo;s house</span><span>All skill levels</span>
         </div>
@@ -166,7 +168,7 @@
   <div class="wrap">
     <div class="donate reveal">
       <h2>Help us keep building.</h2>
-      <p>Robotics is expensive: control hubs, motors, cameras, and structural parts add up fast. Our rookie season ran about $3,300 against a $2,500 budget, and a $1,000 grant from the Argosy Foundation helped close the gap. Every donation goes straight into parts, registration fees, and travel to competitions &mdash; and into keeping this team alive for the students who come after us.</p>
+      <p>Robotics is expensive: control hubs, motors, cameras, and structural parts add up fast. Our rookie season ran about $3,300 against a $2,500 budget, and a $1,000 grant from the Argosy Foundation helped close the gap. Every donation goes straight into parts, registration fees, and travel to competitions, and into keeping this team alive for the students who come after us.</p>
       <div class="btn-row">
         <a class="btn btn-primary" href="https://robolyst.org/donate/firebytes" target="_blank" rel="noopener">Donate to Firebytes</a>
         <a class="btn btn-ghost" href="mailto:ftc32734@robolyst.org?subject=Sponsoring%20Firebytes%20FTC%2032734">Talk to us about sponsorship</a>
@@ -234,15 +236,16 @@
     </div>
   </div>
 </section>
+</main>
 <footer>
   <div class="wrap foot">
     <div style="display:flex;align-items:center;gap:12px">
-      <span class="mark" style="width:28px;height:28px;flex:0 0 28px;font-size:.65rem"><img src="logo.png?v=2" alt="" onerror="this.parentNode.classList.add('nologo');this.remove()"><span>FB</span></span>
+      <span class="mark" style="width:28px;height:28px;flex:0 0 28px;font-size:.65rem"><img src="logo-208.webp" alt="" onerror="this.parentNode.classList.add('nologo');this.remove()"><span>FB</span></span>
       <span><strong style="color:var(--text)">Firebytes</strong>, FTC Team 32734 at BASIS Phoenix, Arizona</span>
     </div>
     <div><a href="mailto:ftc32734@robolyst.org">ftc32734@robolyst.org</a><a href="https://www.instagram.com/firebird_robotics/" target="_blank" rel="noopener">Instagram</a><a href="https://robolyst.org/donate/firebytes" target="_blank" rel="noopener">Donate</a><a href="/games">Games</a></div>
   </div>
 </footer>
-<script src="site.js?v=8" defer></script>
+<script src="site.js?v=9" defer></script>
 </body>
 </html>
