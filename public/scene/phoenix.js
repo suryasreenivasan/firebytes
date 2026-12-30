@@ -178,6 +178,7 @@ void main() {
 }`;
 
 const RADIAN = Math.PI / 180;
+const FRONT = 90; // the camera's heading when the robot faces you. The dial counts from here, 180 each way.
 const BALL = 35; // mm, its radius in the CAD
 const WHEEL = 72; // mm across, the flywheel
 const RISE = 65 * RADIAN; // the angle of the shooter block's opening, measured in the CAD
@@ -457,7 +458,7 @@ async function run() {
   let calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // What is asked for, and what is on screen. The second follows the first, like a damped dial.
-  const want = { heading: Number(inputs.heading.value), pitch: 17, path: 0, ball: 0, speed: Number(inputs.speed.value) };
+  const want = { heading: FRONT + Number(inputs.heading.value), pitch: 17, path: 0, ball: 0, speed: Number(inputs.speed.value) };
   const now = { ...want };
   const eye = [0, 0, 0];
   const camera = new Float32Array(16);
@@ -705,7 +706,8 @@ async function run() {
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, inside.many);
         gl.enable(gl.DEPTH_TEST);
       }
-      if (trip > 1) {
+      // On a narrow screen the shot would cross the headline, so there only the ball is drawn.
+      if (trip > 1 && (box.width >= 800 || now.path > 0.5)) {
         if (flown !== now.speed) {
           flown = now.speed;
           const points = new Float32Array((FLIGHT + 1) * 4);
@@ -713,7 +715,7 @@ async function run() {
           gl.bindBuffer(gl.ARRAY_BUFFER, outside.store);
           gl.bufferSubData(gl.ARRAY_BUFFER, 0, points);
         }
-        gl.uniform1f(trail.alpha, (box.width < 800 && now.path < 0.5 ? 0.4 : 0.9) * fade); // on a phone it passes behind the words
+        gl.uniform1f(trail.alpha, 0.9 * fade);
         gl.uniform2f(trail.span, 0, flying / throwing.time);
         gl.bindVertexArray(outside.vao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, outside.many);
@@ -741,8 +743,8 @@ async function run() {
     });
     if (asking) touch();
     if (now.path < 1) {
-      const heading = Math.round((now.heading % 360 + 360) % 360) % 360;
-      say('heading', `${String(heading).padStart(3, '0')}°`);
+      const heading = Math.round(((now.heading - FRONT + 180) % 360 + 360) % 360) - 180;
+      say('heading', `${heading}°`.replace('-', '−'));
       if (document.activeElement !== inputs.heading || turning || drag) inputs.heading.value = heading;
       say('speed', `${(Math.round(now.speed / 50) * 50).toLocaleString('en-US')} rpm`);
       say('range', `${(throwing.far / 1000).toFixed(1)} m`);
@@ -854,11 +856,13 @@ async function run() {
   });
 
   inputs.heading.addEventListener('input', () => {
-    now.heading = (now.heading % 360 + 360) % 360;
-    want.heading = Number(inputs.heading.value);
+    now.heading = ((now.heading - FRONT + 180) % 360 + 360) % 360 - 180 + FRONT;
+    want.heading = FRONT + Number(inputs.heading.value);
     if (turning) hold(true);
     wake();
   });
+  // It stands still for whoever takes the dial, so the needle stays under their finger.
+  inputs.heading.addEventListener('pointerdown', () => { want.heading = now.heading; if (turning) hold(true); });
   inputs.speed.addEventListener('input', () => { want.speed = Number(inputs.speed.value); wake(); });
   button.addEventListener('click', () => {
     if (calm) allow();

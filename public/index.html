@@ -25,7 +25,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=32">
+<link rel="stylesheet" href="home-base.css?v=1">
 <link rel="stylesheet" href="home.css?v=1">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SportsTeam","name":"Firebytes","alternateName":["Firebytes Robotics","Firebytes FTC 32734","FTC Team 32734","Team 32734","FIRST Tech Challenge Team 32734"],"sport":"Robotics","url":"https://firebytes32734.com/","logo":"https://firebytes32734.com/icon-512.png","image":"https://firebytes32734.com/og-image.jpg","email":"ftc32734@robolyst.org","location":{"@type":"Place","name":"BASIS Phoenix","address":{"@type":"PostalAddress","addressLocality":"Phoenix","addressRegion":"AZ","addressCountry":"US"}},"sameAs":["https://www.instagram.com/firebird_robotics/","https://ftc-events.firstinspires.org/2026/team/32734","https://ftcscout.org/teams/32734"]}</script>
 </head>
@@ -78,7 +78,7 @@
         <div class="r-size"><dt>Size</dt><dd data-read="size" data-whole="434 &times; 428 &times; 388 mm">434 &times; 428 &times; 388 mm</dd></div>
       </dl>
       <div class="controls" data-controls hidden>
-        <div class="dial"><label for="heading">Heading</label><span data-read="heading">125&deg;</span><input id="heading" name="heading" type="range" min="0" max="359" value="125"></div>
+        <div class="dial"><label for="heading">Turn</label><span data-read="heading">35&deg;</span><input id="heading" name="heading" type="range" min="-180" max="179" value="35"></div>
         <div class="dial"><label for="speed">Flywheel</label><span data-read="speed">3,000 rpm</span><input id="speed" name="speed" type="range" min="1500" max="4500" step="50" value="3000"></div>
         <dl class="readout r-range"><div><dt>Shot, estimated</dt><dd data-read="range">2.7 m</dd></div></dl>
         <button class="hold" type="button" data-turn>Hold</button>
@@ -191,6 +191,6 @@
   </div>
 </footer>
 <script src="site.js?v=9" defer></script>
-<script type="module" src="scene/phoenix.js?v=1"></script>
+<script type="module" src="scene/phoenix.js?v=2"></script>
 </body>
 </html>
