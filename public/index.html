@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#080a0f">
 <title>Firebytes — FTC Team 32734 | BASIS Phoenix</title>
 <meta name="description" content="Firebytes is FTC Team 32734, a FIRST Tech Challenge robotics team from BASIS Phoenix, Arizona. Meet our robot, The Phoenix, and support the team.">
 <meta property="og:title" content="Firebytes — FTC Team 32734 | BASIS Phoenix">
@@ -24,10 +24,9 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=31">
+<link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=32">
+<link rel="stylesheet" href="home.css?v=1">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SportsTeam","name":"Firebytes","alternateName":["Firebytes Robotics","Firebytes FTC 32734","FTC Team 32734","Team 32734","FIRST Tech Challenge Team 32734"],"sport":"Robotics","url":"https://firebytes32734.com/","logo":"https://firebytes32734.com/icon-512.png","image":"https://firebytes32734.com/og-image.jpg","email":"ftc32734@robolyst.org","location":{"@type":"Place","name":"BASIS Phoenix","address":{"@type":"PostalAddress","addressLocality":"Phoenix","addressRegion":"AZ","addressCountry":"US"}},"sameAs":["https://www.instagram.com/firebird_robotics/","https://ftc-events.firstinspires.org/2026/team/32734","https://ftcscout.org/teams/32734"]}</script>
 </head>
 <body>
@@ -55,98 +54,132 @@
   </div>
 </header>
 <main id="main" tabindex="-1">
-<section id="top" class="hero">
-  <img class="hero-bg" src="gallery/state-firebytes-shirts.webp" srcset="gallery/state-firebytes-shirts-sm.webp 720w, gallery/state-firebytes-shirts.webp 1800w" sizes="100vw" alt="Three Firebytes members walking into the State Championship in 32734 team shirts" fetchpriority="high">
-  <div class="hero-in">
-    <h1>Firebytes</h1>
-    <div class="hero-foot">
-      <p class="hero-id">FTC Team 32734<br>BASIS Phoenix, Arizona</p>
-      <p class="hero-lede">A student-built robotics team from BASIS Phoenix. Rookie-season Judges&rsquo; Choice Award winners, State Championship qualifiers, and builders of The Phoenix.</p>
-      <div class="btn-row">
-        <a class="btn btn-primary" href="/robot">Meet The Phoenix</a>
-        <a class="btn btn-ghost" href="/join">Support the team</a>
-      </div>
-    </div>
+<section id="top" class="hero3d">
+  <div class="stage" data-scene="scene/phoenix.bin?v=1" data-still="scene/still-hero.webp">
+    <canvas aria-label="The Phoenix, our robot, drawn from its CAD"></canvas>
+    <noscript><picture><source media="(max-width:800px)" srcset="scene/still-hero-m.webp"><img src="scene/still-hero.webp" alt="CAD drawing of The Phoenix, our robot, seen from the front corner"></picture></noscript>
   </div>
-</section><section class="tiles-sec" aria-label="Explore the site">
-  <div class="tiles">
-    <a class="tile tile--big" href="/robot">
-      <img src="robot/2026/photo-built.webp" srcset="robot/2026/photo-built-sm.webp 720w, robot/2026/photo-built.webp 1600w" sizes="(max-width:700px) 94vw, 66vw" alt="The Phoenix, our 2026-27 robot, on a concrete floor" loading="lazy">
-      <span class="tile-text"><b>The Phoenix</b><span>Our 2026&ndash;27 robot</span></span>
-    </a>
-    <a class="tile" href="/cad">
-      <img src="robot/2026/cover.webp" srcset="robot/2026/cover-sm.webp 720w, robot/2026/cover.webp 1600w" sizes="(max-width:700px) 94vw, 33vw" alt="CAD render of The Phoenix on an orange background" loading="lazy">
-      <span class="tile-text"><b>3D model</b><span>Spin it around in your browser</span></span>
-    </a>
-    <a class="tile" href="/outreach">
-      <img src="gallery/goodyear-field-perimeter.webp" srcset="gallery/goodyear-field-perimeter-sm.webp 720w, gallery/goodyear-field-perimeter.webp 1600w" sizes="(max-width:700px) 94vw, 33vw" alt="A team member setting up the edge of a practice field" loading="lazy">
-      <span class="tile-text"><b>Outreach</b><span>What we&rsquo;ve been up to off the field</span></span>
-    </a>
-    <a class="tile" href="/team">
-      <img src="gallery/qc-team-with-robot.webp" srcset="gallery/qc-team-with-robot-sm.webp 720w, gallery/qc-team-with-robot.webp 1600w" sizes="(max-width:700px) 94vw, 33vw" alt="Team members with the rookie robot at the Queen Creek Qualifier" loading="lazy">
-      <span class="tile-text"><b>Team</b><span>18 students from BASIS Phoenix</span></span>
-    </a>
-    <a class="tile" href="/gallery">
-      <img src="gallery/mecanum-december.webp" srcset="gallery/mecanum-december-sm.webp 720w, gallery/mecanum-december.webp 1600w" sizes="(max-width:700px) 94vw, 33vw" alt="The rookie robot on mecanum wheels" loading="lazy">
-      <span class="tile-text"><b>Gallery</b><span>The season in pictures</span></span>
-    </a>
-    <a class="tile" href="/join">
-      <img src="gallery/whiteboard-planning.webp" srcset="gallery/whiteboard-planning-sm.webp 720w, gallery/whiteboard-planning.webp 1600w" sizes="(max-width:700px) 94vw, 33vw" alt="Three team members planning around whiteboards on the floor" loading="lazy">
-      <span class="tile-text"><b>Join</b><span>No experience required</span></span>
-    </a>
-  </div>
-</section><section id="about">
-  <div class="wrap">
-    <div class="story">
-      <div class="reveal">
-        <h2>Built from scratch,<br>driven by iteration.</h2>
-        <p>Firebytes is the robotics team at BASIS Phoenix, now in our second season with 18 members, eight of them new this year. Our rookie year started with almost nothing: a goBILDA starter bot, a box of donated structural parts from a team that never competed, and a group of students who had never built a competition robot before.</p>
-        <p>We replaced the starter drivetrain with mecanum wheels, then rebuilt the intake, launcher, and electronics around it. Parts delays and registration hurdles cost us months, so we compressed the entire build into the two weeks before our first qualifier and finished the robot the morning of the event.</p>
-        <div class="quote">&ldquo;We won the Judges&rsquo; Choice Award and qualified for the State Championship in our rookie season.&rdquo;</div>
-        <p>Since then we have kept iterating: new odometry pods, a Limelight camera for autonomous alignment, a redesigned single-shaft intake, and a rebalanced control scheme based on what our drivers learned under match pressure. This season we are building on all of it.</p>
-      </div>
-      <div class="reveal">
-        <h3 class="eyebrow">Season timeline</h3>
-        <div class="timeline">
-          <div class="tl-item"><h4>Rookie formation</h4><p>Team founded at BASIS Phoenix; starter bot and donated parts acquired.</p></div>
-          <div class="tl-item"><h4>Prototype</h4><p>Mecanum drivetrain swap, custom intake and launcher development.</p></div>
-          <div class="tl-item"><h4>Build sprint</h4><p>Robot assembled in two weeks before the Queen Creek Qualifier.</p></div>
-          <div class="tl-item"><h4>Qualifier</h4><p>Judges&rsquo; Choice Award and a spot at the State Championship.</p></div>
-          <div class="tl-item"><h4>Optimization</h4><p>Odometry, Limelight vision, and a refined launcher for State.</p></div>
-          <div class="tl-item"><h4>Second season</h4><p>Three qualifiers booked across Arizona. The build continues.</p></div>
+  <div class="frame">
+    <div class="hero-row">
+      <div class="hero-copy">
+        <h1>Eighteen students built this robot.</h1>
+        <p class="lead">We&rsquo;re Firebytes, FTC Team 32734 from BASIS Phoenix in Arizona. This is The Phoenix, drawn live from our own CAD.</p>
+        <div class="btn-row">
+          <a class="btn btn-primary" href="/join">Support the team</a>
+          <a class="btn btn-ghost" href="/robot">Meet The Phoenix</a>
         </div>
       </div>
+      <div class="free" data-free></div>
+    </div>
+    <div class="panel" data-panel>
+      <div class="where"><b>The Phoenix</b><span data-hint>Early-season robot, 2026&ndash;27</span></div>
+      <dl class="readout">
+        <div class="r-part"><dt>Part</dt><dd data-read="part">Whole robot</dd></div>
+        <div class="r-size"><dt>Size</dt><dd data-read="size" data-whole="434 &times; 428 &times; 388 mm">434 &times; 428 &times; 388 mm</dd></div>
+      </dl>
+      <div class="controls" data-controls hidden>
+        <div class="dial"><label for="heading">Heading</label><span data-read="heading">125&deg;</span><input id="heading" name="heading" type="range" min="0" max="359" value="125"></div>
+        <div class="dial"><label for="speed">Flywheel</label><span data-read="speed">3,000 rpm</span><input id="speed" name="speed" type="range" min="1500" max="4500" step="50" value="3000"></div>
+        <dl class="readout r-range"><div><dt>Shot, estimated</dt><dd data-read="range">2.7 m</dd></div></dl>
+        <button class="hold" type="button" data-turn>Hold</button>
+      </div>
     </div>
   </div>
-</section><section id="season" class="paper">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <h2>Where to find us</h2>
-      <p>Three qualifying tournaments across Arizona this season. Come say hello. We love talking to other teams and to anyone curious about robotics.</p>
+</section>
+
+<section id="how" class="tale" data-story aria-label="How the robot works">
+  <div class="frame">
+    <article data-step data-still="scene/still-1.webp">
+      <noscript><picture><source media="(max-width:800px)" srcset="scene/still-1-m.webp"><img src="scene/still-1.webp" alt="" loading="lazy"></picture></noscript>
+      <div class="say">
+        <h2>It grabs the ball.</h2>
+        <p>This year&rsquo;s ball is called pollen, and it&rsquo;s full of holes. Eight bootwheels across the front reach into the gaps and hook it as we drive into it. Seven gecko wheels between them pull it in.</p>
+      </div>
+    </article>
+    <article data-step data-still="scene/still-2.webp">
+      <noscript><picture><source media="(max-width:800px)" srcset="scene/still-2-m.webp"><img src="scene/still-2.webp" alt="" loading="lazy"></picture></noscript>
+      <div class="say">
+        <h2>It carries it up.</h2>
+        <p>Here&rsquo;s the robot cut down the middle. The ball lands on a curved platform we 3D printed, and three pairs of gecko wheels push it up the curve into the shooter.</p>
+      </div>
+    </article>
+    <article data-step data-still="scene/still-3.webp">
+      <noscript><picture><source media="(max-width:800px)" srcset="scene/still-3-m.webp"><img src="scene/still-3.webp" alt="" loading="lazy"></picture></noscript>
+      <div class="say">
+        <h2>It throws it.</h2>
+        <p>The shooter sits at one fixed angle. To shoot farther, we spin the flywheel faster. A turret would let us aim, but turrets are easy to damage, and this has nothing fragile to break.</p>
+        <p><a href="/robot">More about the robot</a></p>
+      </div>
+    </article>
+    <div class="tags" aria-hidden="true">
+      <span class="pin" data-mark="4 178 112"><b>Intake shaft</b></span>
+      <span class="pin" data-mark="4 33 145"><b>Gecko wheels</b></span>
+      <span class="pin" data-mark="4 -178 264"><b>Flywheel</b></span>
     </div>
-    <div class="reveal">
+  </div>
+</section>
+
+<section id="about" class="solid">
+  <div class="frame">
+    <div class="split">
+      <div class="cell">
+        <h2>We started with a starter bot and a box of donated parts.</h2>
+      </div>
+      <div class="cell prose">
+        <p>None of us had built a competition robot before. Parts came late, so our rookie robot went together in the two weeks before our first qualifier, and we finished it the morning of the event.</p>
+        <p>It won the Judges&rsquo; Choice Award and took us to the State Championship.</p>
+        <p>Now we&rsquo;re in our second season, with 18 members. Eight of them are new this year.</p>
+        <p class="links"><a href="/team">Meet the team</a> <a href="/outreach">See our outreach</a></p>
+      </div>
+    </div>
+    <figure class="photo">
+      <img src="gallery/state-firebytes-shirts.webp" srcset="gallery/state-firebytes-shirts-sm.webp 720w, gallery/state-firebytes-shirts.webp 1800w" sizes="96vw" width="1800" height="1200" alt="Three Firebytes members walking into the State Championship in 32734 team shirts" loading="lazy">
+      <figcaption>Walking into the State Championship, rookie season.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="season" class="solid">
+  <div class="frame">
+    <div class="cell">
+      <h2>Where to find us</h2>
+      <p class="lead">Three qualifiers across Arizona this season. Come say hello.</p>
+    </div>
+    <div class="cell rows">
       <a class="event" href="/event?code=USAZGLQ1">
-        <div class="date"><b>NOV 7</b><span>Qualifier 1</span></div>
-        <div><h3>Quail Qualifier</h3><p>Ranked 15th of 26 teams with a 2&ndash;3 record. See every match.</p></div>
-        <span class="tag">See results</span>
+        <div class="date"><b>Nov 7</b></div>
+        <div><h3>Quail Qualifier</h3><p>Ranked 15th of 26 teams with a 2&ndash;3 record.</p></div>
+        <span class="tag">See every match</span>
       </a>
       <div class="event" data-ftc-event="Ironwood">
-        <div class="date"><b>JAN 16</b><span>Qualifier 2</span></div>
-        <div><h3>Ironwood Qualifier</h3><p>Arizona FIRST Tech Challenge qualifying tournament</p></div>
+        <div class="date"><b>Jan 16</b></div>
+        <div><h3>Ironwood Qualifier</h3><p>Our second qualifier of the season.</p></div>
         <span class="tag">Upcoming</span>
       </div>
       <div class="event" data-ftc-event="Copper">
-        <div class="date"><b>FEB 6</b><span>Qualifier 3</span></div>
-        <div><h3>Copper Qualifier</h3><p>Arizona FIRST Tech Challenge qualifying tournament</p></div>
+        <div class="date"><b>Feb 6</b></div>
+        <div><h3>Copper Qualifier</h3><p>Our third qualifier.</p></div>
         <span class="tag">Upcoming</span>
       </div>
     </div>
   </div>
-</section><section id="supporters" class="supporters-strip">
-  <div class="wrap">
-    <p>Supported by the FIRST Tech Challenge Hardship Grant, the Argosy Foundation, goBILDA, REV Robotics and AndyMark. <a href="/join#sponsors">Meet our sponsors</a></p>
+</section>
+
+<section id="supporters" class="ask">
+  <div class="frame split">
+    <div class="cell">
+      <h2>Help us keep building.</h2>
+      <p class="lead">Donate, sponsor us, or join the team. You don&rsquo;t need any experience.</p>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="https://robolyst.org/donate/firebytes" target="_blank" rel="noopener">Donate</a>
+        <a class="btn btn-ghost" href="/join">Join or sponsor</a>
+      </div>
+      <p class="fine">Supported by the FIRST Tech Challenge Hardship Grant, the Argosy Foundation, goBILDA, REV Robotics and AndyMark. <a href="/join#sponsors">Meet our sponsors</a></p>
+    </div>
+    <div class="window" data-close data-still="scene/still-4.webp"><noscript><img src="scene/still-4.webp" alt="" loading="lazy"></noscript></div>
   </div>
 </section>
+<p class="fine note">The 3D robot is our early-season CAD, the version we brought to the Quail Qualifier. Part sizes come from that file. The shot distance is an estimate from wheel size, speed and angle. It leaves out slip and air drag.</p>
 </main>
 <footer>
   <div class="wrap foot">
@@ -158,5 +191,6 @@
   </div>
 </footer>
 <script src="site.js?v=9" defer></script>
+<script type="module" src="scene/phoenix.js?v=1"></script>
 </body>
 </html>
